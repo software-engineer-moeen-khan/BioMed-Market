@@ -7,11 +7,14 @@ use App\Http\Controllers\StoreController;
 use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\NotBanned;
 use App\Models\Department;
+use App\Models\Hospital;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::post('register', [AuthController::class, 'register']);
 Route::post('login', [AuthController::class, 'login']);
 Route::get('departments', fn () => Department::orderBy('sort_order')->orderBy('name')->get());
+Route::get('hospitals', fn (Request $request) => Hospital::when($request->city, fn ($q, $v) => $q->where('city', $v))->orderBy('name')->get());
 Route::get('ads', [AdController::class, 'index']);
 Route::get('ads/{ad}', [AdController::class, 'show']);
 Route::get('stores', [StoreController::class, 'index']);
@@ -51,5 +54,7 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
         Route::post('reports/{report}/resolve', [AdminController::class, 'resolveReport']);
         Route::post('departments/{department?}', [AdminController::class, 'saveDepartment']);
         Route::delete('departments/{department}', [AdminController::class, 'deleteDepartment']);
+        Route::post('hospitals/{hospital?}', [AdminController::class, 'saveHospital']);
+        Route::delete('hospitals/{hospital}', [AdminController::class, 'deleteHospital']);
     });
 });

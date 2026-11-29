@@ -122,3 +122,6 @@ label{display:block;font-size:13px;font-weight:600;color:#334155}
 .shead .av{width:72px;height:72px;margin:0 auto 8px;font-size:28px}
 .shead small{justify-content:center;margin:4px 0}
 .more{width:calc(100% - 28px);margin:4px 14px 14px}
+.promo{margin:12px 14px 0;overflow:hidden;border:1px solid var(--l);border-radius:14px}
+.promo .item{border:0}
+a.mini{display:inline-block}

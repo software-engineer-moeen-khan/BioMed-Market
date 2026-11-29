@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Ad;
 use App\Models\AdReport;
 use App\Models\Department;
+use App\Models\Hospital;
 use App\Models\Notification;
 use App\Models\Store;
 use App\Models\User;
@@ -132,6 +133,39 @@ class AdminController extends Controller
     public function deleteDepartment(Department $department)
     {
         $department->delete();
+
+        return ['ok' => true];
+    }
+
+    public function saveHospital(Request $request, ?Hospital $hospital = null)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:150',
+            'speciality' => 'nullable|string|max:150',
+            'city' => 'required|string|max:100',
+            'address' => 'required|string|max:255',
+            'phone' => 'nullable|string|max:30',
+            'email' => 'nullable|email|max:150',
+            'website' => 'nullable|url:http,https|max:255',
+            'logo' => 'nullable|image|max:5120',
+        ]);
+        if ($request->hasFile('logo')) {
+            $data['logo'] = $request->file('logo')->store('hospitals', 'public');
+        } else {
+            unset($data['logo']);
+        }
+        if ($hospital) {
+            $hospital->update($data);
+        } else {
+            $hospital = Hospital::create($data);
+        }
+
+        return $hospital;
+    }
+
+    public function deleteHospital(Hospital $hospital)
+    {
+        $hospital->delete();
 
         return ['ok' => true];
     }

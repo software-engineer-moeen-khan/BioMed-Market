@@ -157,6 +157,7 @@ async function home() {
   view(`<div class="search">${ic('search')}<input placeholder="Search medical equipment…" value="${esc(F.q)}" oninput="searchAds(this.value)" onkeydown="if(event.key==='Enter'){this.blur();searchAds(this.value,1)}"></div>
     <div class="chips" id="deps"></div>
     <div class="filters"><select onchange="F.condition=this.value;loadAds()">${opts({ '': 'Any condition', ...COND }, F.condition)}</select><select onchange="F.city=this.value;loadAds()">${opts([['', 'All cities'], ...CITIES], F.city)}</select></div>
+    <div class="promo">${menu('#/hospitals', 'cross', `Verified Hospitals ${VERIFIED}`, '<small>Trusted hospitals verified by BioMed Market</small>')}</div>
     <div id="feed">${LOADING}</div>`);
   if (!S.deps.length) S.deps = await api('/departments');
   drawDeps();
@@ -237,6 +238,33 @@ async function storeDetail(id) {
   view(LOADING);
   const [s, ads] = await Promise.all([api('/stores/' + id), api('/ads?store_id=' + id)]);
   view(`<section class="pad shead">${avatar(s)}<h2>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</h2><small>${ic('pin')}${esc(s.address)}, ${esc(s.city)}</small>${s.description ? `<p class="txt">${esc(s.description)}</p>` : ''}${contact(s)}</section><h4 class="pad" style="padding-bottom:0">Ads (${ads.total})</h4>${grid(ads.data, 'No published ads for this store.')}`);
+}
+
+async function hospitals() {
+  bar('Verified Hospitals', true);
+  view(LOADING);
+  hospitals.all = await api('/hospitals');
+  const cities = [...new Set(hospitals.all.map(h => h.city))].sort();
+  view(`<section class="pad" style="padding-bottom:0"><small>Trusted hospitals verified by BioMed Market.</small><select style="margin:10px 0 12px" onchange="drawHospitals(this.value)">${opts([['', 'All cities'], ...cities])}</select></section><div id="list"></div>`);
+  drawHospitals('');
+}
+
+function drawHospitals(city) {
+  const l = hospitals.all.filter(h => !city || h.city === city);
+  $('#list').innerHTML = l.length ? l.map(h => `<div class="item col"><div class="item in">${avatar(h)}<div><b>${esc(h.name)} ${VERIFIED}</b>${h.speciality ? `<small>${esc(h.speciality)}</small>` : ''}<small>${ic('pin')}${esc(h.address)}, ${esc(h.city)}</small></div></div><div class="acts">${h.phone ? `<a class="mini" href="tel:${esc(h.phone)}">Call</a>` : ''}${h.email ? `<a class="mini" href="mailto:${esc(h.email)}">Email</a>` : ''}${h.website ? `<a class="mini" href="${esc(h.website)}">Website</a>` : ''}</div></div>`).join('') : EMPTY('No verified hospitals yet.');
+}
+
+function hospitalForm(id) {
+  const h = id ? adminList.rows.find(x => x.id === id) : {}, v = k => esc(h[k] ?? '');
+  sheet(`<h3>${id ? 'Edit hospital' : 'Add hospital'}</h3><form onsubmit="return send(event,'/admin/hospitals${id ? '/' + id : ''}','Hospital saved',route)">
+    <label>Name<input name="name" value="${v('name')}" maxlength="150" required></label>
+    <label>Speciality<input name="speciality" value="${v('speciality')}" placeholder="e.g. Cardiology, Orthopedics" maxlength="150"></label>
+    <div class="two"><label>City<select name="city" required>${opts([['', 'Select city'], ...CITIES], h.city)}</select></label><label>Phone<input name="phone" value="${v('phone')}" inputmode="tel" maxlength="30"></label></div>
+    <label>Address<input name="address" value="${v('address')}" required></label>
+    <label>Email<input name="email" type="email" value="${v('email')}"></label>
+    <label>Website (optional)<input name="website" type="url" value="${v('website')}" placeholder="https://hospital.example.com"></label>
+    <label class="up">${ic('camera')}<span>Logo (optional)</span><input type="file" name="logo" accept="image/*" onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'Logo (optional)'"></label>
+    <button class="btn">Save</button></form>`);
 }
 
 async function favorites() {
@@ -396,11 +424,11 @@ async function admin() {
   view(LOADING);
   const s = await api('/admin/stats'), tile = (n, l, to) => `<a class="tile" href="#/admin/${to}"><b>${n}</b><span>${l}</span></a>`;
   view(`<div class="tiles">${tile(s.pending_ads, 'Ads to review', 'ads')}${tile(s.pending_stores, 'Stores to review', 'stores')}${tile(s.open_reports, 'Open complaints', 'reports')}${tile(s.ads, 'Published ads', 'ads')}${tile(s.stores, 'Approved stores', 'stores')}${tile(s.users, 'Users', 'users')}</div>`
-    + menu('#/admin/ads', 'box', 'Ads') + menu('#/admin/stores', 'store', 'Stores') + menu('#/admin/users', 'user', 'Users') + menu('#/admin/reports', 'flag', 'Complaints') + menu('#/admin/departments', 'shield', 'Departments'));
+    + menu('#/admin/ads', 'box', 'Ads') + menu('#/admin/stores', 'store', 'Stores') + menu('#/admin/users', 'user', 'Users') + menu('#/admin/reports', 'flag', 'Complaints') + menu('#/admin/hospitals', 'cross', 'Hospitals', '<small>Manage verified hospitals shown in the app</small>') + menu('#/admin/departments', 'shield', 'Departments'));
 }
 
 async function adminList(kind) {
-  bar({ ads: 'Ads', stores: 'Stores', users: 'Users', reports: 'Complaints', departments: 'Departments' }[kind], true);
+  bar({ ads: 'Ads', stores: 'Stores', users: 'Users', reports: 'Complaints', departments: 'Departments', hospitals: 'Hospitals' }[kind], true);
   if (!need()) return;
   view(LOADING);
   const seg = (k, o) => `<div class="chips" style="padding-bottom:12px">${Object.entries(o).map(([v, t]) => `<button class="chip ${AF[k] === v ? 'on' : ''}" onclick="AF.${k}='${v}';route()">${t}</button>`).join('')}</div>`;
@@ -419,6 +447,9 @@ async function adminList(kind) {
   } else if (kind === 'reports') {
     const l = await api('/admin/reports');
     html = l.map(r => `<div class="item col"><a class="item in" href="#/ad/${r.ad_id}"><span class="av">${ic('flag')}</span><div><b>${REASONS[r.reason]}</b><small>${esc(r.description || '')}</small><small>Ad: ${esc(r.ad ? r.ad.title : '')} · by ${esc(r.user ? r.user.name : '')}</small><small class="st ${r.status === 'open' ? 'review' : 'approved'}">${r.status}</small></div>${ic('chev')}</a>${r.status === 'open' ? `<div class="acts">${btn('Mark resolved', `act('/admin/reports/${r.id}/resolve')`, 'ok')}${btn('Ban ad', why('Ban ad', `/admin/ads/${r.ad_id}/ban`), 'bad')}</div>` : ''}</div>`).join('') || EMPTY('No complaints.');
+  } else if (kind === 'hospitals') {
+    adminList.rows = await api('/hospitals');
+    html = `<section class="pad"><button class="btn" onclick="hospitalForm()">${ic('plus')}Add hospital</button></section>` + (adminList.rows.map(h => `<div class="item">${avatar(h)}<div><b>${esc(h.name)}</b><small>${esc(h.speciality || '')}</small><small>${ic('pin')}${esc(h.city)}</small></div>${btn('Edit', `hospitalForm(${h.id})`)}${btn('Delete', `act('/admin/hospitals/${h.id}',null,'Deleted','DELETE')`, 'bad')}</div>`).join('') || EMPTY('No hospitals yet. Add one to get started.'));
   } else {
     S.deps = await api('/departments');
     html = `<form class="pad two add" onsubmit="return send(event,'/admin/departments','Department added',route)"><input name="name" placeholder="New department name" maxlength="100" required><button class="btn">Add</button></form>` + S.deps.map(d => `<div class="item"><span class="av">${ic('box')}</span><div><b>${esc(d.name)}</b></div>${btn('Rename', `ask('Rename department',r=>act('/admin/departments/${d.id}',{name:r}),'${esc(d.name).replace(/&#39;/g, '')}')`)}${btn('Delete', `act('/admin/departments/${d.id}',null,'Deleted','DELETE')`, 'bad')}</div>`).join('');
@@ -438,7 +469,7 @@ const routes = [
   [/^\/$/, home], [/^\/ad\/(\d+)$/, adDetail], [/^\/stores$/, stores], [/^\/store\/(\d+)$/, storeDetail],
   [/^\/favorites$/, favorites], [/^\/notifications$/, notifications], [/^\/account$/, account],
   [/^\/my-store$/, myStore], [/^\/my-ads$/, myAds], [/^\/ad-form(?:\/(\d+))?$/, adForm],
-  [/^\/admin$/, admin], [/^\/admin\/(ads|stores|users|reports|departments)$/, adminList],
+  [/^\/admin$/, admin], [/^\/admin\/(ads|stores|users|reports|departments|hospitals)$/, adminList], [/^\/hospitals$/, hospitals],
 ];
 
 async function route() {
