@@ -1,0 +1,9 @@
+backend/vendor/
+backend/node_modules/
+backend/.env
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.DS_Store
+*.apk

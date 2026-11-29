@@ -1,0 +1,452 @@
+const API = window.API_BASE;
+const S = { token: localStorage.getItem('token'), user: null, deps: [] };
+const F = { q: '', department_id: '', condition: '', city: '' };
+const AF = { ads: 'review', stores: 'pending', q: '' };
+const CITIES = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala', 'Hyderabad', 'Bahawalpur', 'Sargodha', 'Abbottabad', 'Other'];
+const COND = { new: 'New', used: 'Used', refurbished: 'Refurbished' };
+const STATUS = { draft: 'Draft', review: 'Under review', published: 'Published', rejected: 'Rejected', archived: 'Archived', banned: 'Banned' };
+const REASONS = { not_medical: 'Product not related to medical', spam: 'Spam', scam: 'Scam / Fraud', inappropriate: 'Inappropriate content', other: 'Other' };
+const P = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  store: '<path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 20v-6h6v6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  heart: '<path d="M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.3 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  chat: '<path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.4A8.5 8.5 0 1 1 21 12z"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  flag: '<path d="M4 21V4h13l-2 4 2 4H4"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.500-1 8-4 8-9V6z"/>',
+  chev: '<path d="m9 6 6 6-6 6"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  box: '<path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/>',
+  out: '<path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/>',
+  cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+};
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+const money = n => 'Rs ' + Number(n).toLocaleString('en-PK');
+const ago = d => { const m = (Date.now() - new Date(d)) / 6e4; return m < 60 ? Math.max(1, m | 0) + 'm ago' : m < 1440 ? (m / 60 | 0) + 'h ago' : (m / 1440 | 0) + 'd ago'; };
+const opts = (o, sel) => (Array.isArray(o) ? o.map(v => Array.isArray(v) ? v : [v, v]) : Object.entries(o)).map(([v, t]) => `<option value="${esc(v)}" ${String(sel ?? '') === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('');
+const waNum = n => { n = String(n || '').replace(/\D/g, ''); return n.startsWith('0') ? '92' + n.slice(1) : n; };
+const BRAND = `<div class="brand"><i>${ic('cross')}</i><span>BioMed <b>Market</b></span></div>`;
+const VERIFIED = `<i class="vf">${ic('check')}</i>`;
+const EMPTY = t => `<div class="empty">${t}</div>`;
+const LOADING = '<div class="load"></div>';
+
+async function api(path, opt = {}) {
+  const headers = { Accept: 'application/json' };
+  if (S.token) headers.Authorization = 'Bearer ' + S.token;
+  let body = opt.body;
+  if (body && !(body instanceof FormData)) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(body); }
+  let res;
+  try { res = await fetch(API + path, { method: opt.method || (body ? 'POST' : 'GET'), headers, body }); }
+  catch (e) { throw new Error('Cannot reach the server. Check your connection.'); }
+  if (opt.blob && res.ok) return res.blob();
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && S.token) logout(true);
+  if (!res.ok) throw new Error(data.errors ? Object.values(data.errors)[0][0] : data.message || 'Something went wrong.');
+  return data;
+}
+
+async function run(fn, btn) {
+  try { if (btn) btn.disabled = true; return await fn(); }
+  catch (e) { toast(e.message, true); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+function toast(msg, bad) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(t.timer);
+  t.timer = setTimeout(() => t.className = '', 2800);
+}
+
+function sheet(html) {
+  const s = $('#sheet');
+  s.innerHTML = html ? `<div class="bg" onclick="sheet()"></div><div class="panel">${html}</div>` : '';
+  s.className = html ? 'open' : '';
+}
+
+function ask(heading, done, value = '') {
+  sheet(`<h3>${heading}</h3><form onsubmit="event.preventDefault();const v=this.reason.value;sheet();ask.done(v)"><textarea name="reason" placeholder="Write here…" required>${esc(value)}</textarea><button class="btn">Confirm</button></form>`);
+  ask.done = done;
+}
+
+const act = (path, body, msg, method = 'POST') => run(async () => { await api(path, { method, body }); toast(msg || 'Done'); await loadMe(); route(); });
+
+function shrink(file) {
+  return new Promise(done => {
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = im.width * k; c.height = im.height * k;
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      c.toBlob(b => done(b || file), 'image/jpeg', .82);
+    };
+    im.onerror = () => done(file);
+    im.src = URL.createObjectURL(file);
+  });
+}
+
+async function fd(form) {
+  const d = new FormData();
+  for (const el of form.elements) {
+    if (!el.name) continue;
+    if (el.type === 'file') { for (const file of el.files) d.append(el.name, await shrink(file), 'photo.jpg'); }
+    else d.append(el.name, el.value);
+  }
+  return d;
+}
+
+function send(e, path, msg, after) {
+  e.preventDefault();
+  const f = e.target;
+  run(async () => { const r = await api(path, { body: await fd(f) }); sheet(); if (msg) toast(msg); if (after) after(r); }, $('.btn', f));
+  return false;
+}
+
+function bar(heading, back) {
+  $('#top').innerHTML = heading ? `${back ? `<button class="ib" onclick="history.back()">${ic('back')}</button>` : ''}<h1>${esc(heading)}</h1>` : `${BRAND}<a class="ib" href="#/notifications">${ic('bell')}</a>`;
+}
+
+function view(html) { $('#view').innerHTML = html; }
+
+function tabs(path) {
+  const t = [['/', 'home', 'Home'], ['/stores', 'store', 'Stores'], ['/ad-form', 'plus', 'Sell'], ['/favorites', 'heart', 'Saved'], ['/account', 'user', 'Account']];
+  $('#tabs').innerHTML = t.map(([p, i, l]) => `<a href="#${p}" class="${p === '/ad-form' ? 'sell ' : ''}${path === p ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('');
+}
+
+function need() {
+  if (S.user) return true;
+  toast('Please log in first');
+  location.hash = '/account';
+  return false;
+}
+
+async function loadMe() {
+  if (!S.token) return;
+  try { S.user = await api('/me'); } catch (e) { if (S.token) toast(e.message, true); }
+}
+
+function logout(silent) {
+  if (!silent) api('/logout', { method: 'POST' }).catch(() => {});
+  S.token = S.user = null;
+  localStorage.removeItem('token');
+  if (location.hash === '#/account') route(); else location.hash = '/account';
+}
+
+const pic = a => a.images && a.images[0] ? a.images[0].url : '';
+const card = a => `<a class="card" href="#/ad/${a.id}"><div class="ph">${pic(a) ? `<img src="${esc(pic(a))}" loading="lazy">` : ic('camera')}<span class="tag">${COND[a.condition]}</span></div><div class="cb"><b>${money(a.price)}</b><p>${esc(a.title)}</p><small>${ic('pin')}${esc(a.store ? a.store.city : '')}</small></div></a>`;
+const grid = (list, none) => list.length ? `<div class="grid">${list.map(card).join('')}</div>` : EMPTY(none);
+const thumb = a => pic(a) ? `<img class="av sq" src="${esc(pic(a))}">` : `<span class="av sq">${ic('camera')}</span>`;
+const avatar = s => s.logo_url ? `<img class="av" src="${esc(s.logo_url)}">` : `<span class="av">${esc((s.name || '?')[0].toUpperCase())}</span>`;
+const menu = (href, icon, label, extra = '') => `<a class="item" href="${href}"><span class="av">${ic(icon)}</span><div><b>${label}</b>${extra}</div>${ic('chev')}</a>`;
+const contact = (s, text) => `<div class="cta"><a class="btn ghost" href="tel:${esc(s.whatsapp)}">${ic('phone')}Call</a><a class="btn wa" href="https://wa.me/${waNum(s.whatsapp)}${text ? '?text=' + encodeURIComponent(text) : ''}">${ic('chat')}WhatsApp</a>${s.email ? `<a class="btn ghost" href="mailto:${esc(s.email)}">${ic('mail')}Email</a>` : ''}</div>`;
+
+async function home() {
+  bar();
+  view(`<div class="search">${ic('search')}<input placeholder="Search medical equipment…" value="${esc(F.q)}" onkeydown="if(event.key==='Enter'){F.q=this.value;this.blur();loadAds()}"></div>
+    <div class="chips" id="deps"></div>
+    <div class="filters"><select onchange="F.condition=this.value;loadAds()">${opts({ '': 'Any condition', ...COND }, F.condition)}</select><select onchange="F.city=this.value;loadAds()">${opts([['', 'All cities'], ...CITIES], F.city)}</select></div>
+    <div id="feed">${LOADING}</div>`);
+  if (!S.deps.length) S.deps = await api('/departments');
+  drawDeps();
+  loadAds();
+}
+
+function drawDeps() {
+  $('#deps').innerHTML = [{ id: '', name: 'All' }, ...S.deps].map(d => `<button class="chip ${String(F.department_id) === String(d.id) ? 'on' : ''}" onclick="F.department_id='${d.id}';drawDeps();loadAds()">${esc(d.name)}</button>`).join('');
+}
+
+function loadAds(page = 1) {
+  const feed = $('#feed');
+  if (page === 1) feed.innerHTML = LOADING;
+  return run(async () => {
+    const r = await api('/ads?' + new URLSearchParams({ ...F, page }));
+    if (page === 1) feed.innerHTML = r.data.length ? '<div class="grid"></div>' : EMPTY('No ads found.');
+    if (!r.data.length) return;
+    const more = $('.more', feed);
+    if (more) more.remove();
+    $('.grid', feed).insertAdjacentHTML('beforeend', r.data.map(card).join(''));
+    if (r.current_page < r.last_page) feed.insertAdjacentHTML('beforeend', `<button class="btn ghost more" onclick="loadAds(${page + 1})">Load more</button>`);
+  });
+}
+
+async function adDetail(id) {
+  bar('Ad details', true);
+  view(LOADING);
+  const a = await api('/ads/' + id), s = a.store || {}, mine = S.user && S.user.id === a.user_id;
+  const rows = [['Condition', COND[a.condition]], ['Department', a.department && a.department.name], ['Make', a.make], ['Model', a.model], ['Manufactured', a.manufactured_on], ['Quantity', a.quantity], ...a.properties.map(p => [p.label, p.value])].filter(r => r[1]);
+  view(`<div class="gallery">${a.images.length ? a.images.map(i => `<img src="${esc(i.url)}">`).join('') : `<div class="noimg">${ic('camera')}</div>`}</div>
+    <section class="pad">
+      ${a.status !== 'published' ? `<div class="note ${a.status}"><b>${STATUS[a.status]}</b>${a.rejection_reason ? '<br>' + esc(a.rejection_reason) : ''}</div>` : ''}
+      <div class="row"><h2 class="price">${money(a.price)}</h2><button class="ib fav ${a.is_favorite ? 'on' : ''}" onclick="fav(${a.id},this)">${ic('heart')}</button></div>
+      <h3>${esc(a.title)}</h3>
+      <table class="info">${rows.map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table>
+      ${a.description ? `<h4>Description</h4><p class="txt">${esc(a.description)}</p>` : ''}
+      ${a.sections.map(x => `<h4>${esc(x.title)}</h4><p class="txt">${esc(x.body)}</p>`).join('')}
+      <a class="seller" href="#/store/${s.id}">${avatar(s)}<div><b>${esc(s.name)}</b> ${s.is_verified ? VERIFIED : ''}<small>${ic('pin')}${esc(s.city)}</small></div>${ic('chev')}</a>
+      ${mine ? `<a class="btn" href="#/ad-form/${a.id}">Edit ad</a>` : contact(s, 'Hi, I am interested in: ' + a.title) + `<button class="link danger" onclick="reportAd(${a.id})">${ic('flag')}Report ad</button>`}
+    </section>`);
+}
+
+function fav(id, el) {
+  if (!need()) return;
+  run(async () => {
+    const r = await api(`/ads/${id}/favorite`, { method: 'POST' });
+    el.classList.toggle('on', r.is_favorite);
+    toast(r.is_favorite ? 'Saved' : 'Removed from saved');
+  });
+}
+
+function reportAd(id) {
+  if (!need()) return;
+  sheet(`<h3>Report ad</h3><form onsubmit="return send(event,'/ads/${id}/report','Report sent. Thank you.')"><label>Reason<select name="reason" required>${opts([['', 'Select a reason'], ...Object.entries(REASONS)])}</select></label><label>Description (optional)<textarea name="description" placeholder="Add any additional details…"></textarea></label><button class="btn">Send report</button></form>`);
+}
+
+async function stores() {
+  bar('Stores');
+  view(`<div class="search" style="margin-bottom:12px">${ic('search')}<input placeholder="Search stores…" oninput="drawStores(this.value)"></div><div id="list">${LOADING}</div>`);
+  stores.all = await api('/stores');
+  drawStores('');
+}
+
+function drawStores(q) {
+  const l = stores.all.filter(s => (s.name + ' ' + s.city).toLowerCase().includes(q.toLowerCase()));
+  $('#list').innerHTML = l.length ? l.map(s => `<a class="item" href="#/store/${s.id}">${avatar(s)}<div><b>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</b><small>${ic('pin')}${esc(s.city)} · ${s.ads_count} ads</small></div>${ic('chev')}</a>`).join('') : EMPTY('No stores found.');
+}
+
+async function storeDetail(id) {
+  bar('Store', true);
+  view(LOADING);
+  const [s, ads] = await Promise.all([api('/stores/' + id), api('/ads?store_id=' + id)]);
+  view(`<section class="pad shead">${avatar(s)}<h2>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</h2><small>${ic('pin')}${esc(s.address)}, ${esc(s.city)}</small>${s.description ? `<p class="txt">${esc(s.description)}</p>` : ''}${contact(s)}</section><h4 class="pad" style="padding-bottom:0">Ads (${ads.total})</h4>${grid(ads.data, 'No published ads for this store.')}`);
+}
+
+async function favorites() {
+  bar('Saved ads');
+  if (!need()) return;
+  view(LOADING);
+  view(grid(await api('/me/favorites'), 'No saved ads yet. Tap the heart on an ad to save it.'));
+}
+
+async function notifications() {
+  bar('Notifications', true);
+  if (!need()) return;
+  view(LOADING);
+  const l = await api('/notifications');
+  view(l.length ? l.map(n => `<a class="item ${n.read_at ? '' : 'unread'}" ${n.ad_id ? `href="#/ad/${n.ad_id}"` : ''}><span class="av">${ic('bell')}</span><div><b>${esc(n.title)}</b><small>${esc(n.body)}</small><small>${ago(n.created_at)}</small></div></a>`).join('') : EMPTY('No notifications yet.'));
+  api('/notifications/read-all', { method: 'POST' }).catch(() => {});
+}
+
+function authForm(mode) {
+  const login = mode === 'login';
+  view(`<section class="pad auth">${BRAND}<h2>${login ? 'Welcome back' : 'Create your account'}</h2>
+    <form onsubmit="return send(event,'/${mode}',null,onAuth)">
+      ${login ? '' : '<input name="name" placeholder="Full name" required><input name="phone" placeholder="Phone (03xx xxxxxxx)" inputmode="tel">'}
+      <input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" minlength="6" required>
+      <button class="btn">${login ? 'Log in' : 'Sign up'}</button>
+    </form>
+    <p class="alt">${login ? 'New here?' : 'Already have an account?'} <a onclick="authForm('${login ? 'register' : 'login'}')">${login ? 'Create an account' : 'Log in'}</a></p></section>`);
+}
+
+async function onAuth(r) {
+  S.token = r.token;
+  localStorage.setItem('token', r.token);
+  S.user = r.user;
+  await loadMe();
+  toast('Welcome, ' + r.user.name);
+  location.hash = '/';
+}
+
+async function account() {
+  bar('Account');
+  if (!S.user) return authForm('login');
+  await loadMe();
+  if (!S.user) return authForm('login');
+  const u = S.user, st = u.store;
+  view(`<section class="pad profile"><span class="av big">${esc(u.name[0].toUpperCase())}</span><div><h3>${esc(u.name)}</h3><small>${esc(u.email)}</small><small>${esc(u.phone || '')}</small></div><button class="link" onclick="editProfile()">Edit</button></section>
+    ${menu('#/my-store', 'store', st ? 'My Store' : 'Start your own store', st ? `<small class="st ${st.status}">${st.status === 'pending' ? 'Under review' : st.status}</small>` : '<small>Register as a seller to post ads</small>')}
+    ${menu('#/my-ads', 'box', 'My Ads')}${menu('#/favorites', 'heart', 'Saved ads')}${menu('#/notifications', 'bell', 'Notifications')}
+    ${u.is_admin ? menu('#/admin', 'shield', 'Admin Panel') : ''}
+    <a class="item" onclick="logout()"><span class="av">${ic('out')}</span><div><b>Log out</b></div></a>
+    <a class="item danger" onclick="deleteAccount()"><span class="av">${ic('trash')}</span><div><b>Delete account</b></div></a>
+    <p class="ver">BioMed Market · Version 1.0</p>`);
+}
+
+function editProfile() {
+  sheet(`<h3>Edit profile</h3><form onsubmit="return send(event,'/me','Changes saved',route)"><label>Name<input name="name" value="${esc(S.user.name)}" required></label><label>Phone<input name="phone" value="${esc(S.user.phone || '')}" inputmode="tel"></label><button class="btn">Save changes</button></form>`);
+}
+
+function deleteAccount() {
+  sheet(`<h3>Delete account</h3><p class="txt">This is permanent. Your profile, store, ads, saved ads and notifications will be deleted immediately and cannot be recovered.</p><br><button class="btn" style="background:#dc2626;border-color:#dc2626" onclick="run(async()=>{await api('/me',{method:'DELETE'});sheet();toast('Account deleted');logout(true)},this)">I understand, delete my account</button>`);
+}
+
+async function myStore() {
+  bar('My Store', true);
+  if (!need()) return;
+  view(LOADING);
+  const s = (await api('/my-store')).store, v = k => esc(s ? s[k] ?? '' : '');
+  const note = !s ? '<div class="note">Create a store to start selling. Your ID card is only used for verification and is never shown publicly.</div>'
+    : s.status === 'pending' ? '<div class="note pending"><b>Under review</b><br>Your store is being reviewed. You will be notified once it is processed.</div>'
+    : s.status === 'rejected' ? `<div class="note rejected"><b>Registration rejected</b><br>Reason: ${esc(s.rejection_reason || 'Not given')}</div>`
+    : `<div class="note approved"><b>Store approved${s.is_verified ? ' · Verified' : ''}</b><br><a href="#/store/${s.id}">View public store page</a></div>`;
+  const up = (name, label, req) => `<label class="up">${ic('camera')}<span>${label}</span><input type="file" name="${name}" accept="image/*" ${req && !s ? 'required' : ''} onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'${label}'"></label>`;
+  view(`<section class="pad">${note}<form onsubmit="return send(event,'/my-store','Store saved',()=>act.after())">
+      <label>Store name<input name="name" value="${v('name')}" required></label>
+      <label>Owner full name<input name="owner_name" value="${v('owner_name')}" required></label>
+      <label>Store description<textarea name="description">${v('description')}</textarea></label>
+      <div class="two"><label>City<select name="city" required>${opts([['', 'Select city'], ...CITIES], s && s.city)}</select></label><label>WhatsApp number<input name="whatsapp" value="${v('whatsapp')}" placeholder="03xx xxxxxxx" inputmode="tel" required></label></div>
+      <label>Address<input name="address" value="${v('address')}" required></label>
+      <label>Contact email<input name="email" type="email" value="${v('email')}"></label>
+      ${up('logo', s ? 'Store logo (optional, replace)' : 'Store logo (optional)')}${up('id_card_front', s ? 'ID card front (replace)' : 'ID card front', 1)}${up('id_card_back', s ? 'ID card back (replace)' : 'ID card back', 1)}
+      <button class="btn">${!s ? 'Submit for review' : s.status === 'rejected' ? 'Resubmit for review' : 'Save changes'}</button>
+    </form>${s && s.status !== 'approved' ? `<button class="link danger" onclick="act('/my-store',null,'Application deleted','DELETE')">Delete application</button>` : ''}</section>`);
+}
+act.after = async () => { await loadMe(); route(); };
+
+async function myAds() {
+  bar('My Ads', true);
+  if (!need()) return;
+  view(LOADING);
+  const l = await api('/my-ads');
+  view(`<section class="pad"><a class="btn" href="#/ad-form">${ic('plus')}Post a new ad</a></section>` + (l.length ? l.map(a => `<a class="item" href="#/ad-form/${a.id}">${thumb(a)}<div><b>${esc(a.title)}</b><small>${money(a.price)}</small><small class="st ${a.status}">${STATUS[a.status]}</small></div>${ic('chev')}</a>`).join('') : EMPTY('You have not posted any ads yet.')));
+}
+
+const rep = (g, o = {}) => g === 'properties'
+  ? `<div class="rep two" data-g="properties"><input data-k="label" placeholder="Label" maxlength="100" value="${esc(o.label ?? '')}"><input data-k="value" placeholder="Value" maxlength="255" value="${esc(o.value ?? '')}"></div>`
+  : `<div class="rep" data-g="sections"><input data-k="title" placeholder="Section title (e.g. Key Features)" maxlength="150" value="${esc(o.title ?? '')}"><textarea data-k="body" placeholder="Details">${esc(o.body ?? '')}</textarea></div>`;
+
+async function adForm(id) {
+  bar(id ? 'Edit ad' : 'Post an ad', true);
+  if (!need()) return;
+  view(LOADING);
+  await loadMe();
+  const st = S.user.store;
+  if (!st || st.status !== 'approved') return view(EMPTY(`You need an approved store before you can post ads.<a class="btn" href="#/my-store">${st ? 'View my store' : 'Create a store'}</a>`));
+  if (!S.deps.length) S.deps = await api('/departments');
+  const a = id ? await api('/ads/' + id) : { images: [], properties: [], sections: [] }, v = k => esc(a[k] ?? '');
+  view(`<section class="pad">
+    ${a.status === 'rejected' ? `<div class="note rejected"><b>Ad rejected</b><br>${esc(a.rejection_reason || '')}<br>Please make the necessary changes and resubmit.</div>` : ''}
+    ${a.status === 'review' ? '<div class="note review"><b>Ad under review</b><br>Saving changes will keep it in the review queue only if you submit again.</div>' : ''}
+    ${a.status === 'banned' ? `<div class="note banned"><b>Ad banned</b><br>${esc(a.rejection_reason || '')}</div>` : ''}
+    <form>
+      <h4 style="margin-top:0">Photos</h4>
+      <div class="pics">${a.images.map(i => `<div><img src="${esc(i.url)}"><button type="button" onclick="delImage(${i.id},this)">×</button></div>`).join('')}</div>
+      <label class="up">${ic('camera')}<span>Add photos</span><input type="file" name="images[]" accept="image/*" multiple onchange="this.previousElementSibling.textContent=this.files.length?this.files.length+' photo(s) selected':'Add photos'"></label>
+      <label>Title<input name="title" value="${v('title')}" maxlength="200" required></label>
+      <label>Department<select name="department_id" required>${opts([['', 'Select department'], ...S.deps.map(d => [d.id, d.name])], a.department_id)}</select></label>
+      <div class="two"><label>Product condition<select name="condition">${opts(COND, a.condition)}</select></label><label>Quantity<input name="quantity" type="number" min="1" value="${a.quantity ?? 1}" required></label></div>
+      <label>Price per item (Rs)<input name="price" type="number" min="0" step="0.01" value="${v('price')}" required></label>
+      <div class="two"><label>Make<input name="make" value="${v('make')}" maxlength="100"></label><label>Model<input name="model" value="${v('model')}" maxlength="100"></label></div>
+      <label>Manufacturing date<input name="manufactured_on" type="date" value="${v('manufactured_on')}"></label>
+      <label>Description<textarea name="description" rows="4">${v('description')}</textarea></label>
+      <h4>Custom properties</h4><small>Short details shown in the product info table</small>
+      <div id="properties">${a.properties.map(p => rep('properties', p)).join('')}</div><button type="button" class="link" onclick="addRep('properties')">+ Add property</button>
+      <h4>Additional information</h4><small>Detailed sections shown below the description</small>
+      <div id="sections">${a.sections.map(x => rep('sections', x)).join('')}</div><button type="button" class="link" onclick="addRep('sections')">+ Add section</button>
+      <div class="two" style="margin-top:14px"><button type="button" class="btn ghost" onclick="saveAd(this,${id || 0},0)">Save draft</button><button type="button" class="btn" onclick="saveAd(this,${id || 0},1)">Submit for review</button></div>
+    </form>
+    ${a.status === 'published' ? `<button class="link" onclick="act('/ads/${id}/archive',null,'Ad archived')">Archive ad</button><br>` : ''}
+    ${id ? `<button class="link danger" onclick="run(async()=>{await api('/ads/${id}',{method:'DELETE'});toast('Ad deleted');history.back()},this)">${ic('trash')}Delete ad</button>` : ''}
+  </section>`);
+}
+
+function addRep(g) { $('#' + g).insertAdjacentHTML('beforeend', rep(g)); }
+
+const delImage = (id, el) => run(async () => { await api('/ad-images/' + id, { method: 'DELETE' }); el.parentNode.remove(); });
+
+function saveAd(btn, id, submit) {
+  const f = btn.form, n = {};
+  if (!f.reportValidity()) return;
+  f.querySelectorAll('.rep').forEach(row => {
+    const els = [...row.querySelectorAll('[data-k]')];
+    if (els.every(x => !x.value.trim())) return row.remove();
+    const g = row.dataset.g, i = n[g] = (n[g] ?? -1) + 1;
+    els.forEach(x => x.name = `${g}[${i}][${x.dataset.k}]`);
+  });
+  run(async () => {
+    const d = await fd(f);
+    d.append('submit', submit);
+    await api('/ads' + (id ? '/' + id : ''), { body: d });
+    toast(submit ? 'Submitted for review' : 'Draft saved');
+    if (id) history.back(); else location.hash = '/my-ads';
+  }, btn);
+}
+
+async function admin() {
+  bar('Admin Panel', true);
+  if (!need()) return;
+  view(LOADING);
+  const s = await api('/admin/stats'), tile = (n, l, to) => `<a class="tile" href="#/admin/${to}"><b>${n}</b><span>${l}</span></a>`;
+  view(`<div class="tiles">${tile(s.pending_ads, 'Ads to review', 'ads')}${tile(s.pending_stores, 'Stores to review', 'stores')}${tile(s.open_reports, 'Open complaints', 'reports')}${tile(s.ads, 'Published ads', 'ads')}${tile(s.stores, 'Approved stores', 'stores')}${tile(s.users, 'Users', 'users')}</div>`
+    + menu('#/admin/ads', 'box', 'Ads') + menu('#/admin/stores', 'store', 'Stores') + menu('#/admin/users', 'user', 'Users') + menu('#/admin/reports', 'flag', 'Complaints') + menu('#/admin/departments', 'shield', 'Departments'));
+}
+
+async function adminList(kind) {
+  bar({ ads: 'Ads', stores: 'Stores', users: 'Users', reports: 'Complaints', departments: 'Departments' }[kind], true);
+  if (!need()) return;
+  view(LOADING);
+  const seg = (k, o) => `<div class="chips" style="padding-bottom:12px">${Object.entries(o).map(([v, t]) => `<button class="chip ${AF[k] === v ? 'on' : ''}" onclick="AF.${k}='${v}';route()">${t}</button>`).join('')}</div>`;
+  const btn = (label, js, cls = '') => `<button class="mini ${cls}" onclick="${js}">${label}</button>`;
+  const why = (heading, path) => `ask('${heading}',r=>act('${path}',{reason:r}))`;
+  let html = '';
+  if (kind === 'ads') {
+    const l = (await api('/admin/ads?status=' + AF.ads)).data;
+    html = seg('ads', { review: 'To review', published: 'Published', rejected: 'Rejected', banned: 'Banned', '': 'All' }) + (l.map(a => `<div class="item col"><a class="item in" href="#/ad/${a.id}">${thumb(a)}<div><b>${esc(a.title)}</b><small>${esc(a.store ? a.store.name : '')} · ${money(a.price)}</small><small class="st ${a.status}">${STATUS[a.status]}</small></div>${ic('chev')}</a><div class="acts">${a.status === 'review' ? btn('Approve', `act('/admin/ads/${a.id}/approve')`, 'ok') + btn('Reject', why('Reject ad', `/admin/ads/${a.id}/reject`)) : ''}${a.status === 'banned' ? btn('Unban', `act('/admin/ads/${a.id}/unban')`) : btn('Ban', why('Ban ad', `/admin/ads/${a.id}/ban`), 'bad')}</div></div>`).join('') || EMPTY('Nothing here.'));
+  } else if (kind === 'stores') {
+    const l = await api('/admin/stores?status=' + AF.stores);
+    html = seg('stores', { pending: 'To review', approved: 'Approved', rejected: 'Rejected', '': 'All' }) + (l.map(s => `<div class="item col"><div class="item in">${avatar(s)}<div><b>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</b><small>${esc(s.owner_name)} · ${esc(s.city)}</small><small>${esc(s.whatsapp)} · ${esc(s.user ? s.user.email : '')}</small><small class="st ${s.status}">${s.status === 'pending' ? 'Under review' : s.status}</small></div></div><div class="acts">${btn('ID cards', `idCards(${s.id})`)}${s.status !== 'approved' ? btn('Approve', `act('/admin/stores/${s.id}/approve')`, 'ok') : btn(s.is_verified ? 'Remove verified' : 'Mark verified', `act('/admin/stores/${s.id}/verify')`)}${s.status !== 'rejected' ? btn('Reject', why('Reject store', `/admin/stores/${s.id}/reject`), 'bad') : ''}</div></div>`).join('') || EMPTY('Nothing here.'));
+  } else if (kind === 'users') {
+    const l = (await api('/admin/users?q=' + encodeURIComponent(AF.q))).data;
+    html = `<div class="search" style="margin-bottom:12px">${ic('search')}<input placeholder="Search by name, email or phone" value="${esc(AF.q)}" onkeydown="if(event.key==='Enter'){AF.q=this.value;route()}"></div>` + (l.map(u => `<div class="item"><span class="av">${esc(u.name[0].toUpperCase())}</span><div><b>${esc(u.name)}${u.is_admin ? ' · Admin' : ''}</b><small>${esc(u.email)}</small><small class="st ${u.banned_at ? 'banned' : 'approved'}">${u.banned_at ? 'Banned' : 'Active'} · ${u.ads_count} ads</small></div>${u.is_admin ? '' : u.banned_at ? btn('Unban', `act('/admin/users/${u.id}/unban')`) : btn('Ban', why('Ban user', `/admin/users/${u.id}/ban`), 'bad')}</div>`).join('') || EMPTY('No users found.'));
+  } else if (kind === 'reports') {
+    const l = await api('/admin/reports');
+    html = l.map(r => `<div class="item col"><a class="item in" href="#/ad/${r.ad_id}"><span class="av">${ic('flag')}</span><div><b>${REASONS[r.reason]}</b><small>${esc(r.description || '')}</small><small>Ad: ${esc(r.ad ? r.ad.title : '')} · by ${esc(r.user ? r.user.name : '')}</small><small class="st ${r.status === 'open' ? 'review' : 'approved'}">${r.status}</small></div>${ic('chev')}</a>${r.status === 'open' ? `<div class="acts">${btn('Mark resolved', `act('/admin/reports/${r.id}/resolve')`, 'ok')}${btn('Ban ad', why('Ban ad', `/admin/ads/${r.ad_id}/ban`), 'bad')}</div>` : ''}</div>`).join('') || EMPTY('No complaints.');
+  } else {
+    S.deps = await api('/departments');
+    html = `<form class="pad two add" onsubmit="return send(event,'/admin/departments','Department added',route)"><input name="name" placeholder="New department name" maxlength="100" required><button class="btn">Add</button></form>` + S.deps.map(d => `<div class="item"><span class="av">${ic('box')}</span><div><b>${esc(d.name)}</b></div>${btn('Rename', `ask('Rename department',r=>act('/admin/departments/${d.id}',{name:r}),'${esc(d.name).replace(/&#39;/g, '')}')`)}${btn('Delete', `act('/admin/departments/${d.id}',null,'Deleted','DELETE')`, 'bad')}</div>`).join('');
+  }
+  view(html);
+}
+
+function idCards(id) {
+  sheet('<h3>ID card</h3>' + LOADING);
+  run(async () => {
+    const urls = await Promise.all(['front', 'back'].map(async side => URL.createObjectURL(await api(`/admin/stores/${id}/id-card/${side}`, { blob: true }))));
+    sheet('<h3>ID card</h3>' + urls.map(u => `<img class="idc" src="${u}">`).join(''));
+  });
+}
+
+const routes = [
+  [/^\/$/, home], [/^\/ad\/(\d+)$/, adDetail], [/^\/stores$/, stores], [/^\/store\/(\d+)$/, storeDetail],
+  [/^\/favorites$/, favorites], [/^\/notifications$/, notifications], [/^\/account$/, account],
+  [/^\/my-store$/, myStore], [/^\/my-ads$/, myAds], [/^\/ad-form(?:\/(\d+))?$/, adForm],
+  [/^\/admin$/, admin], [/^\/admin\/(ads|stores|users|reports|departments)$/, adminList],
+];
+
+async function route() {
+  const path = location.hash.slice(1) || '/';
+  for (const [re, fn] of routes) {
+    const m = path.match(re);
+    if (!m) continue;
+    sheet();
+    tabs(path);
+    window.scrollTo(0, 0);
+    try { await fn(...m.slice(1)); } catch (e) { view(EMPTY(esc(e.message))); }
+    return;
+  }
+  location.hash = '/';
+}
+
+window.addEventListener('hashchange', route);
+loadMe().then(route);

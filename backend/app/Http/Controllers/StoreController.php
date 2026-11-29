@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Store;
+use Illuminate\Http\Request;
+
+class StoreController extends Controller
+{
+    public function index()
+    {
+        return Store::where('status', 'approved')
+            ->withCount(['ads' => fn ($q) => $q->where('status', 'published')])
+            ->orderByDesc('is_verified')
+            ->orderBy('name')
+            ->get();
+    }
+
+    public function show(Store $store)
+    {
+        abort_unless($store->status === 'approved', 404);
+
+        return $store;
+    }
+
+    public function mine(Request $request)
+    {
+        return ['store' => $request->user()->store];
+    }
+
+    public function save(Request $request)
+    {
+        $store = $request->user()->store;
+        $card = ($store ? 'nullable' : 'required').'|image|max:5120';
+        $data = $request->validate([
+            'name' => 'required|string|max:150',
+            'owner_name' => 'required|string|max:150',
+            'description' => 'nullable|string|max:2000',
+            'city' => 'required|string|max:100',
+            'address' => 'required|string|max:255',
+            'whatsapp' => 'required|string|max:30',
+            'email' => 'nullable|email|max:150',
+            'logo' => 'nullable|image|max:5120',
+            'id_card_front' => $card,
+            'id_card_back' => $card,
+        ]);
+        foreach (['logo' => 'public', 'id_card_front' => 'local', 'id_card_back' => 'local'] as $field => $disk) {
+            if ($request->hasFile($field)) {
+                $data[$field] = $request->file($field)->store($field === 'logo' ? 'logos' : 'id-cards', $disk);
+            } else {
+                unset($data[$field]);
+            }
+        }
+        if ($store) {
+            if ($store->status === 'rejected') {
+                $data += ['status' => 'pending', 'rejection_reason' => null];
+            }
+            $store->update($data);
+        } else {
+            $store = $request->user()->store()->create($data);
+        }
+
+        return ['store' => $store->fresh()];
+    }
+
+    public function destroy(Request $request)
+    {
+        $request->user()->store?->delete();
+
+        return ['ok' => true];
+    }
+}
