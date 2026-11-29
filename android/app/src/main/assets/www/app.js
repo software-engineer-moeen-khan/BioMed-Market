@@ -154,7 +154,7 @@ const contact = (s, text) => `<div class="cta"><a class="btn ghost" href="tel:${
 
 async function home() {
   bar();
-  view(`<div class="search">${ic('search')}<input placeholder="Search medical equipment…" value="${esc(F.q)}" onkeydown="if(event.key==='Enter'){F.q=this.value;this.blur();loadAds()}"></div>
+  view(`<div class="search">${ic('search')}<input placeholder="Search medical equipment…" value="${esc(F.q)}" oninput="searchAds(this.value)" onkeydown="if(event.key==='Enter'){this.blur();searchAds(this.value,1)}"></div>
     <div class="chips" id="deps"></div>
     <div class="filters"><select onchange="F.condition=this.value;loadAds()">${opts({ '': 'Any condition', ...COND }, F.condition)}</select><select onchange="F.city=this.value;loadAds()">${opts([['', 'All cities'], ...CITIES], F.city)}</select></div>
     <div id="feed">${LOADING}</div>`);
@@ -167,11 +167,18 @@ function drawDeps() {
   $('#deps').innerHTML = [{ id: '', name: 'All' }, ...S.deps].map(d => `<button class="chip ${String(F.department_id) === String(d.id) ? 'on' : ''}" onclick="F.department_id='${d.id}';drawDeps();loadAds()">${esc(d.name)}</button>`).join('');
 }
 
+function searchAds(value, now) {
+  const q = value.trim();
+  clearTimeout(searchAds.timer);
+  searchAds.timer = setTimeout(() => { if (q !== F.q) { F.q = q; loadAds(); } }, now || !q ? 0 : 400);
+}
+
 function loadAds(page = 1) {
-  const feed = $('#feed');
+  const feed = $('#feed'), turn = loadAds.turn = (loadAds.turn || 0) + 1;
   if (page === 1) feed.innerHTML = LOADING;
   return run(async () => {
     const r = await api('/ads?' + new URLSearchParams({ ...F, page }));
+    if (turn !== loadAds.turn || !feed.isConnected) return;
     if (page === 1) feed.innerHTML = r.data.length ? '<div class="grid"></div>' : EMPTY('No ads found.');
     if (!r.data.length) return;
     const more = $('.more', feed);
@@ -408,7 +415,7 @@ async function adminList(kind) {
     html = seg('stores', { pending: 'To review', approved: 'Approved', rejected: 'Rejected', '': 'All' }) + (l.map(s => `<div class="item col"><div class="item in">${avatar(s)}<div><b>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</b><small>${esc(s.owner_name)} · ${esc(s.city)}</small><small>${esc(s.whatsapp)} · ${esc(s.user ? s.user.email : '')}</small><small class="st ${s.status}">${s.status === 'pending' ? 'Under review' : s.status}</small></div></div><div class="acts">${btn('ID cards', `idCards(${s.id})`)}${s.status !== 'approved' ? btn('Approve', `act('/admin/stores/${s.id}/approve')`, 'ok') : btn(s.is_verified ? 'Remove verified' : 'Mark verified', `act('/admin/stores/${s.id}/verify')`)}${s.status !== 'rejected' ? btn('Reject', why('Reject store', `/admin/stores/${s.id}/reject`), 'bad') : ''}</div></div>`).join('') || EMPTY('Nothing here.'));
   } else if (kind === 'users') {
     const l = (await api('/admin/users?q=' + encodeURIComponent(AF.q))).data;
-    html = `<div class="search" style="margin-bottom:12px">${ic('search')}<input placeholder="Search by name, email or phone" value="${esc(AF.q)}" onkeydown="if(event.key==='Enter'){AF.q=this.value;route()}"></div>` + (l.map(u => `<div class="item"><span class="av">${esc(u.name[0].toUpperCase())}</span><div><b>${esc(u.name)}${u.is_admin ? ' · Admin' : ''}</b><small>${esc(u.email)}</small><small class="st ${u.banned_at ? 'banned' : 'approved'}">${u.banned_at ? 'Banned' : 'Active'} · ${u.ads_count} ads</small></div>${u.is_admin ? '' : u.banned_at ? btn('Unban', `act('/admin/users/${u.id}/unban')`) : btn('Ban', why('Ban user', `/admin/users/${u.id}/ban`), 'bad')}</div>`).join('') || EMPTY('No users found.'));
+    html = `<div class="search" style="margin-bottom:12px">${ic('search')}<input placeholder="Search by name, email or phone" value="${esc(AF.q)}" oninput="if(!this.value.trim()&&AF.q){AF.q='';route()}" onkeydown="if(event.key==='Enter'){AF.q=this.value.trim();route()}"></div>` + (l.map(u => `<div class="item"><span class="av">${esc(u.name[0].toUpperCase())}</span><div><b>${esc(u.name)}${u.is_admin ? ' · Admin' : ''}</b><small>${esc(u.email)}</small><small class="st ${u.banned_at ? 'banned' : 'approved'}">${u.banned_at ? 'Banned' : 'Active'} · ${u.ads_count} ads</small></div>${u.is_admin ? '' : u.banned_at ? btn('Unban', `act('/admin/users/${u.id}/unban')`) : btn('Ban', why('Ban user', `/admin/users/${u.id}/ban`), 'bad')}</div>`).join('') || EMPTY('No users found.'));
   } else if (kind === 'reports') {
     const l = await api('/admin/reports');
     html = l.map(r => `<div class="item col"><a class="item in" href="#/ad/${r.ad_id}"><span class="av">${ic('flag')}</span><div><b>${REASONS[r.reason]}</b><small>${esc(r.description || '')}</small><small>Ad: ${esc(r.ad ? r.ad.title : '')} · by ${esc(r.user ? r.user.name : '')}</small><small class="st ${r.status === 'open' ? 'review' : 'approved'}">${r.status}</small></div>${ic('chev')}</a>${r.status === 'open' ? `<div class="acts">${btn('Mark resolved', `act('/admin/reports/${r.id}/resolve')`, 'ok')}${btn('Ban ad', why('Ban ad', `/admin/ads/${r.ad_id}/ban`), 'bad')}</div>` : ''}</div>`).join('') || EMPTY('No complaints.');
