@@ -12,7 +12,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(HospitalSeeder::class);
+        $this->call([HospitalSeeder::class, ContentSeeder::class]);
         $password = 'biomed123';
         $admin = User::create(['name' => 'Admin', 'email' => 'admin@biomedmarket.test', 'phone' => '03001234567', 'password' => $password]);
         $admin->forceFill(['is_admin' => true])->save();

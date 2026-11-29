@@ -31,6 +31,11 @@ class User extends Authenticatable
         return $this->belongsToMany(Ad::class, 'favorites')->withTimestamps();
     }
 
+    public function referrals()
+    {
+        return $this->hasMany(User::class, 'referred_by_id');
+    }
+
     public function notifications()
     {
         return $this->hasMany(Notification::class);

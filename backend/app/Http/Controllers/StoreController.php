@@ -13,14 +13,15 @@ class StoreController extends Controller
             ->withCount(['ads' => fn ($q) => $q->where('status', 'published')])
             ->orderByDesc('is_verified')
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->each(fn ($store) => $store->hide_contact && $store->makeHidden(['whatsapp', 'email']));
     }
 
     public function show(Store $store)
     {
         abort_unless($store->status === 'approved', 404);
 
-        return $store;
+        return $store->hide_contact ? $store->makeHidden(['whatsapp', 'email']) : $store;
     }
 
     public function mine(Request $request)

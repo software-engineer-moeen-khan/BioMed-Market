@@ -15,8 +15,12 @@ class AuthController extends Controller
             'email' => 'required|email|max:150|unique:users',
             'phone' => 'nullable|string|max:30',
             'password' => 'required|string|min:6',
+            'referral_code' => 'nullable|string|exists:users,referral_code',
         ]);
         $user = User::create($data);
+        if (! empty($data['referral_code'])) {
+            $user->forceFill(['referred_by_id' => User::where('referral_code', $data['referral_code'])->value('id')])->save();
+        }
 
         return ['token' => $user->createToken('app')->plainTextToken, 'user' => $user->fresh()];
     }

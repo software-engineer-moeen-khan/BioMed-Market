@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Ad;
 use App\Models\AdReport;
 use App\Models\Department;
-use App\Models\Hospital;
+use App\Models\Setting;
 use App\Models\Notification;
 use App\Models\Store;
 use App\Models\User;
@@ -36,6 +36,16 @@ class AdminController extends Controller
 
     public function adAction(Request $request, Ad $ad, string $action)
     {
+        if ($action === 'offer') {
+            $ad->update(['is_offer' => ! $ad->is_offer]);
+
+            return $ad;
+        }
+        if ($action === 'priority') {
+            $ad->update($request->validate(['priority' => 'required|integer|min:0|max:999']));
+
+            return $ad;
+        }
         $reason = $request->validate(['reason' => 'nullable|string|max:255'])['reason'] ?? null;
         [$status, $title] = match ($action) {
             'approve' => ['published', 'Your ad was approved'],
@@ -68,16 +78,33 @@ class AdminController extends Controller
 
     public function storeAction(Request $request, Store $store, string $action)
     {
+        if ($action === 'contact') {
+            $store->update(['hide_contact' => ! $store->hide_contact]);
+
+            return $store;
+        }
+        if ($action === 'slots') {
+            $store->update(['ad_slots' => $request->validate(['slots' => 'required|integer|min:0|max:10000'])['slots']]);
+
+            return $store;
+        }
+        if ($action === 'banner') {
+            $request->validate(['banner' => 'nullable|image|max:5120']);
+            $store->update(['banner' => $request->hasFile('banner') ? $request->file('banner')->store('banners', 'public') : null]);
+
+            return $store;
+        }
         $reason = $request->validate(['reason' => 'nullable|string|max:255'])['reason'] ?? null;
         if ($action === 'verify') {
             $store->update(['is_verified' => ! $store->is_verified]);
 
             return $store;
         }
-        $store->update(['status' => $action === 'approve' ? 'approved' : 'rejected', 'rejection_reason' => $reason]);
+        $status = ['approve' => 'approved', 'reject' => 'rejected', 'ban' => 'banned'][$action];
+        $store->update(['status' => $status, 'rejection_reason' => $reason]);
         Notification::create([
             'user_id' => $store->user_id,
-            'title' => $action === 'approve' ? 'Your store was approved' : 'Your store was rejected',
+            'title' => 'Your store was '.$status,
             'body' => $action === 'approve' ? 'You can now post ads.' : $reason,
         ]);
 
@@ -91,7 +118,7 @@ class AdminController extends Controller
 
     public function users(Request $request)
     {
-        return User::withCount('ads')
+        return User::withCount(['ads', 'referrals'])
             ->when($request->q, fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'like', "%$v%")->orWhere('email', 'like', "%$v%")->orWhere('phone', 'like', "%$v%")))
             ->latest()
             ->paginate(50);
@@ -99,6 +126,18 @@ class AdminController extends Controller
 
     public function userAction(Request $request, User $user, string $action)
     {
+        if ($action === 'referral') {
+            $code = $request->validate(['code' => 'nullable|string|max:30|unique:users,referral_code,'.$user->id])['code'] ?? null;
+            $user->forceFill(['referral_code' => $code])->save();
+
+            return $user;
+        }
+        if ($action === 'admin') {
+            abort_if($user->id === $request->user()->id, 403, 'You cannot change your own admin role.');
+            $user->forceFill(['is_admin' => ! $user->is_admin])->save();
+
+            return $user;
+        }
         abort_if($user->is_admin, 403, 'Admins cannot be banned.');
         $reason = $request->validate(['reason' => 'nullable|string|max:255'])['reason'] ?? null;
         $user->forceFill($action === 'ban' ? ['banned_at' => now(), 'ban_reason' => $reason] : ['banned_at' => null, 'ban_reason' => null])->save();
@@ -137,36 +176,36 @@ class AdminController extends Controller
         return ['ok' => true];
     }
 
-    public function saveHospital(Request $request, ?Hospital $hospital = null)
+    public function departmentAction(Department $department, string $action)
     {
-        $data = $request->validate([
-            'name' => 'required|string|max:150',
-            'speciality' => 'nullable|string|max:150',
-            'city' => 'required|string|max:100',
-            'address' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:30',
-            'email' => 'nullable|email|max:150',
-            'website' => 'nullable|url:http,https|max:255',
-            'logo' => 'nullable|image|max:5120',
-        ]);
-        if ($request->hasFile('logo')) {
-            $data['logo'] = $request->file('logo')->store('hospitals', 'public');
-        } else {
-            unset($data['logo']);
+        if ($action === 'archive') {
+            $department->update(['is_archived' => ! $department->is_archived]);
+
+            return $department;
         }
-        if ($hospital) {
-            $hospital->update($data);
-        } else {
-            $hospital = Hospital::create($data);
+        $previous = Department::where('sort_order', '<', $department->sort_order)->orderByDesc('sort_order')->first();
+        if ($previous) {
+            [$own, $other] = [$department->sort_order, $previous->sort_order];
+            $department->update(['sort_order' => $other]);
+            $previous->update(['sort_order' => $own]);
         }
 
-        return $hospital;
+        return $department;
     }
 
-    public function deleteHospital(Hospital $hospital)
+    public function saveSettings(Request $request)
     {
-        $hospital->delete();
+        $data = $request->validate([
+            'support_email' => 'nullable|email|max:150',
+            'support_phone' => 'nullable|string|max:30',
+            'support_whatsapp' => 'nullable|string|max:30',
+            'max_ad_images' => 'nullable|integer|min:1|max:20',
+            'privacy_policy' => 'nullable|string|max:20000',
+        ]);
+        foreach ($data as $key => $value) {
+            Setting::updateOrCreate(['key' => $key], ['value' => $value]);
+        }
 
-        return ['ok' => true];
+        return Setting::pluck('value', 'key');
     }
 }

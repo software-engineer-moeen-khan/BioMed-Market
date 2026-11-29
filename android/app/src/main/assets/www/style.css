@@ -125,3 +125,16 @@ label{display:block;font-size:13px;font-weight:600;color:#334155}
 .promo{margin:12px 14px 0;overflow:hidden;border:1px solid var(--l);border-radius:14px}
 .promo .item{border:0}
 a.mini{display:inline-block}
+.short{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 14px 0}
+.short a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--l);border-radius:14px;background:#fff;font-size:12px;font-weight:600}
+.short svg{width:22px;height:22px;color:var(--b)}
+.hl{display:flex;align-items:center;gap:8px;margin:12px 14px 0;padding:9px 12px;border-radius:12px;background:#ccfbf1;color:#115e59;font-size:13px;font-weight:500}
+.ban a{flex:none;width:100%;scroll-snap-align:start}
+.ban img{display:block;aspect-ratio:3/1}
+.pkg{position:relative;margin-bottom:12px;padding:16px;border:1px solid var(--l);border-radius:14px;background:#fff}
+.pkg.best{border:2px solid var(--b)}
+.pkg .tag{left:auto;right:12px;top:12px;background:var(--b);color:#fff}
+.pkg .price{display:block;margin:8px 0;font-size:20px}
+.faq{margin-bottom:8px;padding:12px;border:1px solid var(--l);border-radius:12px;background:#fff}
+.faq summary{font-weight:600}
+.faq p{margin-top:8px}
