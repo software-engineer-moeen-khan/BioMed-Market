@@ -41,6 +41,7 @@ class DatabaseSeeder extends Seeder
             'id_card_back' => 'id-cards/seed-back.svg',
             'status' => 'approved',
             'is_verified' => true,
+            'is_banner' => true,
         ]);
 
         $ads = [

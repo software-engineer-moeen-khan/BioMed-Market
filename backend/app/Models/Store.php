@@ -10,9 +10,9 @@ class Store extends Model
 
     protected $hidden = ['id_card_front', 'id_card_back'];
 
-    protected $appends = ['logo_url', 'banner_url'];
+    protected $appends = ['logo_url'];
 
-    protected $casts = ['is_verified' => 'boolean', 'hide_contact' => 'boolean'];
+    protected $casts = ['is_verified' => 'boolean', 'hide_contact' => 'boolean', 'is_banner' => 'boolean'];
 
     public function user()
     {
@@ -22,11 +22,6 @@ class Store extends Model
     public function ads()
     {
         return $this->hasMany(Ad::class);
-    }
-
-    public function getBannerUrlAttribute()
-    {
-        return $this->banner ? asset('storage/'.$this->banner) : null;
     }
 
     public function getLogoUrlAttribute()

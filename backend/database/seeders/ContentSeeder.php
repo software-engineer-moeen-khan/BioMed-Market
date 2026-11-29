@@ -28,7 +28,7 @@ class ContentSeeder extends Seeder
                 ['Single Ad', 'A single ad, no strings attached.', 'Contact for price', "1 ad\nReviewed within 24 hours", 0],
                 ['Ad Bundle', 'Bundle up, pay less.', 'Contact for price', "50 ads\nPriority review", 1],
                 ['Verified Store', 'Get the verified badge.', 'Contact for price', "Verified badge on your store\nShown first in the Stores list", 0],
-                ['Homepage Banner', 'Featured front and center on the home screen.', 'Contact for price', "Your banner at the top of Home\nLinks to your store", 0],
+                ['Homepage Banner', 'Featured front and center on the home screen.', 'Contact for price', "Your store and latest products at the top of Home\nLinks to your store and ads", 0],
             ] as $i => [$name, $tagline, $price, $features, $featured]) {
                 Package::create(['name' => $name, 'tagline' => $tagline, 'price' => $price, 'features' => $features, 'is_featured' => $featured, 'sort_order' => $i + 1]);
             }

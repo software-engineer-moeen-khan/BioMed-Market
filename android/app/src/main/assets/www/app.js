@@ -271,8 +271,11 @@ async function loadDeps() {
 async function drawExtras() {
   const [b, h] = await Promise.all([api('/banners'), api('/headlines')]).catch(() => [[], []]);
   clearInterval(drawExtras.timer);
+  clearInterval(BN.timer);
   if (!$('#banners')) return;
-  $('#banners').innerHTML = b.length ? `<div class="gallery ban">${b.map(s => `<a href="#/store/${s.id}"><img src="${esc(s.banner_url)}"></a>`).join('')}</div>` : '';
+  BN.list = b;
+  BN.i = 0;
+  if (b.length) slideBanner(0); else $('#banners').innerHTML = '';
   if (!h.length) return;
   let i = 0;
   const show = () => {
@@ -507,7 +510,7 @@ async function adminList(kind) {
     html = seg('ads', { review: 'To review', published: 'Published', rejected: 'Rejected', banned: 'Banned', '': 'All' }) + (l.map(a => `<div class="item col"><a class="item in" href="#/ad/${a.id}">${thumb(a)}<div><b>${esc(a.title)}</b><small>${esc(a.store ? a.store.name : '')} · ${money(a.price)}</small><small class="st ${a.status}">${STATUS[a.status]}${a.is_offer ? ' · Offer' : ''}</small></div>${ic('chev')}</a><div class="acts">${a.status === 'review' ? btn('Approve', `act('/admin/ads/${a.id}/approve')`, 'ok') + btn('Reject', why('Reject ad', `/admin/ads/${a.id}/reject`)) : ''}${a.status === 'published' ? btn(a.is_offer ? 'Remove offer' : 'Mark as offer', `act('/admin/ads/${a.id}/offer')`) + btn('Priority: ' + a.priority, set('Priority 0-999, higher shows first', `/admin/ads/${a.id}/priority`, 'priority', a.priority)) : ''}${a.status === 'banned' ? btn('Unban', `act('/admin/ads/${a.id}/unban')`) : btn('Ban', why('Ban ad', `/admin/ads/${a.id}/ban`), 'bad')}</div></div>`).join('') || EMPTY('Nothing here.'));
   } else if (kind === 'stores') {
     const l = await api('/admin/stores?status=' + AF.stores);
-    html = seg('stores', { pending: 'To review', approved: 'Approved', rejected: 'Rejected', banned: 'Banned', '': 'All' }) + (l.map(s => `<div class="item col"><div class="item in">${avatar(s)}<div><b>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</b><small>${esc(s.owner_name)} · ${esc(s.city)}</small><small>${esc(s.whatsapp)} · ${esc(s.user ? s.user.email : '')}</small><small class="st ${s.status}">${s.status === 'pending' ? 'Under review' : s.status}${s.hide_contact ? ' · contact hidden' : ''}${s.banner ? ' · has banner' : ''}</small></div></div><div class="acts">${btn('ID cards', `idCards(${s.id})`)}${s.status !== 'approved' ? btn('Approve', `act('/admin/stores/${s.id}/approve')`, 'ok') : btn(s.is_verified ? 'Remove verified' : 'Mark verified', `act('/admin/stores/${s.id}/verify')`) + btn('Ad slots: ' + s.ad_slots, set('Ad slots', `/admin/stores/${s.id}/slots`, 'slots', s.ad_slots)) + btn('Banner', `bannerForm(${s.id})`) + btn(s.hide_contact ? 'Show contact' : 'Hide contact', `act('/admin/stores/${s.id}/contact')`) + btn('Ban', why('Ban store', `/admin/stores/${s.id}/ban`), 'bad')}${s.status === 'pending' ? btn('Reject', why('Reject store', `/admin/stores/${s.id}/reject`), 'bad') : ''}</div></div>`).join('') || EMPTY('Nothing here.'));
+    html = seg('stores', { pending: 'To review', approved: 'Approved', rejected: 'Rejected', banned: 'Banned', '': 'All' }) + (l.map(s => `<div class="item col"><div class="item in">${avatar(s)}<div><b>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</b><small>${esc(s.owner_name)} · ${esc(s.city)}</small><small>${esc(s.whatsapp)} · ${esc(s.user ? s.user.email : '')}</small><small class="st ${s.status}">${s.status === 'pending' ? 'Under review' : s.status}${s.hide_contact ? ' · contact hidden' : ''}${s.is_banner ? ' · on home banner' : ''}</small></div></div><div class="acts">${btn('ID cards', `idCards(${s.id})`)}${s.status !== 'approved' ? btn('Approve', `act('/admin/stores/${s.id}/approve')`, 'ok') : btn(s.is_verified ? 'Remove verified' : 'Mark verified', `act('/admin/stores/${s.id}/verify')`) + btn('Ad slots: ' + s.ad_slots, set('Ad slots', `/admin/stores/${s.id}/slots`, 'slots', s.ad_slots)) + btn(s.is_banner ? 'Remove from banner' : 'Show on banner', `act('/admin/stores/${s.id}/banner')`) + btn(s.hide_contact ? 'Show contact' : 'Hide contact', `act('/admin/stores/${s.id}/contact')`) + btn('Ban', why('Ban store', `/admin/stores/${s.id}/ban`), 'bad')}${s.status === 'pending' ? btn('Reject', why('Reject store', `/admin/stores/${s.id}/reject`), 'bad') : ''}</div></div>`).join('') || EMPTY('Nothing here.'));
   } else if (kind === 'users') {
     const l = (await api('/admin/users?q=' + encodeURIComponent(AF.q))).data;
     html = `<div class="search" style="margin-bottom:12px">${ic('search')}<input placeholder="Search by name, email or phone" value="${esc(AF.q)}" oninput="if(!this.value.trim()&&AF.q){AF.q='';route()}" onkeydown="if(event.key==='Enter'){AF.q=this.value.trim();route()}"></div>` + (l.map(u => `<div class="item col"><div class="item in"><span class="av">${esc(u.name[0].toUpperCase())}</span><div><b>${esc(u.name)}${u.is_admin ? ' · Admin' : ''}</b><small>${esc(u.email)}</small><small class="st ${u.banned_at ? 'banned' : 'approved'}">${u.banned_at ? 'Banned' : 'Active'} · ${u.ads_count} ads${u.referral_code ? ` · code ${esc(u.referral_code)} (${u.referrals_count} referred)` : ''}</small></div></div><div class="acts">${u.banned_at ? btn('Unban', `act('/admin/users/${u.id}/unban')`) : u.is_admin ? '' : btn('Ban', why('Ban user', `/admin/users/${u.id}/ban`), 'bad')}${btn(u.is_admin ? 'Remove admin' : 'Make admin', `act('/admin/users/${u.id}/admin')`)}${btn('Referral code', set('Referral code', `/admin/users/${u.id}/referral`, 'code', u.referral_code))}</div></div>`).join('') || EMPTY('No users found.'));
@@ -549,8 +552,24 @@ function crudForm(kind, id) {
   sheet(`<h3>${id ? 'Edit' : 'Add'} ${label.toLowerCase()}</h3><form onsubmit="return send(event,'/admin/${kind}${id ? '/' + id : ''}','Saved',route)">${fields.map(input).join('')}<button class="btn">Save</button></form>`);
 }
 
-function bannerForm(id) {
-  sheet(`<h3>Homepage banner</h3><form onsubmit="return send(event,'/admin/stores/${id}/banner','Banner saved',route)"><label class="up">${ic('camera')}<span>Choose a wide banner image</span><input type="file" name="banner" accept="image/*" required onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:''"></label><button class="btn">Save banner</button></form><button class="link danger" onclick="act('/admin/stores/${id}/banner',null,'Banner removed')">Remove banner</button>`);
+const BN = { list: [], i: 0, x: 0 };
+
+function drawBanner() {
+  const el = $('#banners'), s = BN.list[BN.i];
+  if (!el || !s) return clearInterval(BN.timer);
+  el.innerHTML = `<div class="ban" ontouchstart="BN.x=event.touches[0].clientX" ontouchend="swipeBanner(event)"><a class="bh" href="#/store/${s.id}">${avatar(s)}<div><b>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</b><small>${ic('pin')}${esc(s.city)}</small></div><small>${s.ads_count} ads</small></a>${s.ads.length ? `<div class="bp">${s.ads.map(a => `<a href="#/ad/${a.id}">${pic(a) ? `<img src="${esc(pic(a))}">` : ''}<span>${esc(a.title)}</span></a>`).join('')}</div>` : ''}${BN.list.length > 1 ? `<div class="dots">${BN.list.map((x, i) => `<i class="${i === BN.i ? 'on' : ''}" onclick="slideBanner(${i - BN.i})"></i>`).join('')}</div>` : ''}</div>`;
+}
+
+function slideBanner(step) {
+  BN.i = (BN.i + step + BN.list.length) % BN.list.length;
+  clearInterval(BN.timer);
+  if (BN.list.length > 1) BN.timer = setInterval(() => slideBanner(1), 4000);
+  drawBanner();
+}
+
+function swipeBanner(e) {
+  const d = e.changedTouches[0].clientX - BN.x;
+  if (Math.abs(d) > 40) slideBanner(d < 0 ? 1 : -1);
 }
 
 function idCards(id) {

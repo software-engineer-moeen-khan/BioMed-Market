@@ -7,6 +7,15 @@ use Illuminate\Http\Request;
 
 class StoreController extends Controller
 {
+    public function banners()
+    {
+        return Store::select('id', 'name', 'city', 'logo', 'is_verified')
+            ->where('status', 'approved')->where('is_banner', true)->inRandomOrder()->limit(10)
+            ->withCount(['ads' => fn ($q) => $q->where('status', 'published')])
+            ->with(['ads' => fn ($q) => $q->where('status', 'published')->latest('id')->limit(3)->select('id', 'store_id', 'title')->with('images')])
+            ->get();
+    }
+
     public function index()
     {
         return Store::where('status', 'approved')

@@ -129,8 +129,19 @@ a.mini{display:inline-block}
 .short a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--l);border-radius:14px;background:#fff;font-size:12px;font-weight:600}
 .short svg{width:22px;height:22px;color:var(--b)}
 .hl{display:flex;align-items:center;gap:8px;margin:12px 14px 0;padding:9px 12px;border-radius:12px;background:#ccfbf1;color:#115e59;font-size:13px;font-weight:500}
-.ban a{flex:none;width:100%;scroll-snap-align:start}
-.ban img{display:block;aspect-ratio:3/1}
+#banners{position:sticky;top:56px;z-index:4;background:var(--bg)}
+.ban{margin:10px 14px 0;padding:10px 12px;border:1px solid var(--l);border-radius:14px;background:#fff}
+.bh{display:flex;align-items:center;gap:8px}
+.bh .av{width:34px;height:34px}
+.bh>div{flex:1;min-width:0}
+.bh b{display:flex;align-items:center;gap:5px;font-size:13.5px}
+.bp{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+.bp a{position:relative;flex:1;max-width:calc(33.3% - 7px);height:66px;overflow:hidden;border-radius:9px;background:#e6efee}
+.bp img{width:100%;height:100%;object-fit:cover}
+.bp span{position:absolute;left:0;right:0;bottom:0;padding:1px 5px;background:#0008;color:#fff;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{display:flex;justify-content:center;gap:5px;margin-top:8px}
+.dots i{width:6px;height:6px;border-radius:50%;background:#cbd5e1}
+.dots i.on{background:var(--b)}
 .pkg{position:relative;margin-bottom:12px;padding:16px;border:1px solid var(--l);border-radius:14px;background:#fff}
 .pkg.best{border:2px solid var(--b)}
 .pkg .tag{left:auto;right:12px;top:12px;background:var(--b);color:#fff}

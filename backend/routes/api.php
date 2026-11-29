@@ -17,7 +17,7 @@ Route::post('login', [AuthController::class, 'login']);
 Route::get('departments', fn () => Department::orderBy('sort_order')->orderBy('name')->get());
 Route::get('{type}', [ContentController::class, 'index'])->where('type', 'hospitals|packages|faqs|headlines|announcements');
 Route::get('settings', fn () => Setting::pluck('value', 'key'));
-Route::get('banners', fn () => Store::where('status', 'approved')->whereNotNull('banner')->get(['id', 'name', 'banner', 'logo']));
+Route::get('banners', [StoreController::class, 'banners']);
 Route::get('categories', [AdController::class, 'categories']);
 Route::get('ads', [AdController::class, 'index']);
 Route::get('ads/{ad}', [AdController::class, 'show']);

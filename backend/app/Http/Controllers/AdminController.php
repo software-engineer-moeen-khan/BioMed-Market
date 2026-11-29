@@ -89,8 +89,7 @@ class AdminController extends Controller
             return $store;
         }
         if ($action === 'banner') {
-            $request->validate(['banner' => 'nullable|image|max:5120']);
-            $store->update(['banner' => $request->hasFile('banner') ? $request->file('banner')->store('banners', 'public') : null]);
+            $store->update(['is_banner' => ! $store->is_banner]);
 
             return $store;
         }
