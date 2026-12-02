@@ -12,8 +12,12 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // The server seeds on every start, so a database that already has users is left alone.
+        if (User::exists()) {
+            return;
+        }
         $this->call([HospitalSeeder::class, ContentSeeder::class]);
-        $password = 'biomed123';
+        $password = config('app.seed_password');
         $admin = User::create(['name' => 'Admin', 'email' => 'admin@biomedmarket.test', 'phone' => '03001234567', 'password' => $password]);
         $admin->forceFill(['is_admin' => true])->save();
         $seller = User::create(['name' => 'Ahmed Khan', 'email' => 'seller@biomedmarket.test', 'phone' => '03111234567', 'password' => $password]);

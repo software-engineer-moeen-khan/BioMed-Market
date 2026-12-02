@@ -24,13 +24,20 @@ return [
     | may even configure multiple disks for the same driver. Examples for
     | most supported storage drivers are configured here for reference.
     |
-    | Supported drivers: "local", "ftp", "sftp", "s3"
+    | Supported drivers: "local", "ftp", "sftp", "s3", "database"
     |
     */
 
     'disks' => [
 
-        'local' => [
+        // FILES_IN_DATABASE keeps uploads in the database, for hosts that wipe their disk on restart.
+        'local' => env('FILES_IN_DATABASE', false) ? [
+            'driver' => 'database',
+            'scope' => 'private',
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ] : [
             'driver' => 'local',
             'root' => storage_path('app/private'),
             'serve' => true,
@@ -38,7 +45,14 @@ return [
             'report' => false,
         ],
 
-        'public' => [
+        'public' => env('FILES_IN_DATABASE', false) ? [
+            'driver' => 'database',
+            'scope' => 'public',
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ] : [
             'driver' => 'local',
             'root' => storage_path('app/public'),
             'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',

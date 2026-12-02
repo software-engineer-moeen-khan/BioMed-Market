@@ -1,0 +1,23 @@
+# The image is built from the repository root (see backend/Dockerfile).
+.git
+.github
+android/*
+!android/app/src/main/assets/www
+*.apk
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/vendor
+backend/node_modules
+backend/tests
+backend/public/app
+backend/public/storage
+backend/storage/app/private/*
+backend/storage/app/public/*
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/storage/logs/*
+backend/bootstrap/cache/*.php
+backend/.phpunit.cache
+backend/.phpunit.result.cache

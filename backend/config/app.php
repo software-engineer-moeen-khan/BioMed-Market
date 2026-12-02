@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Password given to the demo accounts made by DatabaseSeeder.
+    'seed_password' => env('SEED_PASSWORD', 'biomed123'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment
