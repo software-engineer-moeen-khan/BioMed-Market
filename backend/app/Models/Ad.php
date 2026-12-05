@@ -8,7 +8,7 @@ class Ad extends Model
 {
     protected $guarded = [];
 
-    protected $casts = ['is_offer' => 'boolean', 'price' => 'float', 'manufactured_on' => 'date:Y-m-d', 'published_at' => 'datetime'];
+    protected $casts = ['is_offer' => 'boolean', 'call_for_price' => 'boolean', 'price' => 'float', 'manufactured_on' => 'date:Y-m-d', 'published_at' => 'datetime'];
 
     public function user()
     {

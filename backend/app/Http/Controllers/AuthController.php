@@ -10,6 +10,7 @@ class AuthController extends Controller
 {
     public function register(Request $request)
     {
+        $request->merge(['referral_code' => trim((string) $request->referral_code) ?: null]);
         $data = $request->validate([
             'name' => 'required|string|max:100',
             'email' => 'required|email|max:150|unique:users',
@@ -36,7 +37,7 @@ class AuthController extends Controller
 
     public function me(Request $request)
     {
-        return $request->user()->load('store');
+        return $request->user()->load('store')->loadCount('referrals');
     }
 
     public function update(Request $request)

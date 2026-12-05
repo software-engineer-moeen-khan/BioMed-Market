@@ -17,7 +17,7 @@ class ContentSeeder extends Seeder
                 'support_email' => 'support@biomedmarket.test',
                 'support_phone' => '03001234567',
                 'support_whatsapp' => '03001234567',
-                'max_ad_images' => '8',
+                'max_ad_images' => '5',
                 'privacy_policy' => "BioMed Market stores the details you give us (name, email, phone, store details and ads) to run the marketplace.\n\nID card pictures are used only to verify sellers and are never shown publicly.\n\nYou can delete your account and all of its data at any time from the Account screen.",
             ] as $key => $value) {
                 Setting::create(['key' => $key, 'value' => $value]);

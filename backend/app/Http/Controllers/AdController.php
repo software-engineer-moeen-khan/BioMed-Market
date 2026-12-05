@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Storage;
 
 class AdController extends Controller
 {
+    public const MAX_IMAGES = 5;
+
     private function listQuery()
     {
         $userId = auth('sanctum')->id() ?? 0;
@@ -80,15 +82,16 @@ class AdController extends Controller
 
         $data = $request->validate([
             'title' => 'required|string|max:200',
-            'description' => 'nullable|string|max:5000',
+            'description' => 'required|string|max:5000',
             'department_id' => 'required|exists:departments,id',
             'make' => 'nullable|string|max:100',
             'model' => 'nullable|string|max:100',
             'manufactured_on' => 'nullable|date',
             'condition' => 'required|in:new,used,refurbished,disposables,pharma',
             'quantity' => 'required|integer|min:1',
-            'price' => 'required|numeric|min:0',
-            'images' => 'nullable|array|max:20',
+            'call_for_price' => 'nullable|boolean',
+            'price' => 'exclude_if:call_for_price,1,true|required|numeric|min:0',
+            'images' => 'nullable|array|max:5',
             'images.*' => 'image|max:5120',
             'properties' => 'nullable|array|max:20',
             'properties.*.label' => 'required|string|max:100',
@@ -98,7 +101,10 @@ class AdController extends Controller
             'sections.*.body' => 'required|string|max:3000',
         ]);
         $submit = $request->boolean('submit');
-        $fields = Arr::except($data, ['images', 'properties', 'sections']) + [
+        $callForPrice = $request->boolean('call_for_price');
+        $fields = Arr::except($data, ['images', 'properties', 'sections', 'price', 'call_for_price']) + [
+            'call_for_price' => $callForPrice,
+            'price' => $callForPrice ? null : $data['price'],
             'status' => $submit ? 'review' : 'draft',
             'rejection_reason' => null,
         ];
@@ -118,9 +124,9 @@ class AdController extends Controller
                 $ad->images()->create(['path' => $file->store('ads', 'public'), 'sort_order' => ++$order]);
             }
             $count = $ad->images()->count();
-            $max = (int) (Setting::find('max_ad_images')?->value ?: 8);
+            $max = min(self::MAX_IMAGES, (int) (Setting::find('max_ad_images')?->value ?: self::MAX_IMAGES));
             abort_if($count > $max, 422, "You can add up to $max photos per ad.");
-            abort_if($submit && $count === 0, 422, 'Add at least one photo before submitting.');
+            abort_if($count === 0, 422, 'Add at least one photo.');
 
             return $ad;
         });

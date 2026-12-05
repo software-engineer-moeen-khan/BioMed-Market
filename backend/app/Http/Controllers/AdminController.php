@@ -127,7 +127,7 @@ class AdminController extends Controller
     {
         if ($action === 'referral') {
             $code = $request->validate(['code' => 'nullable|string|max:30|unique:users,referral_code,'.$user->id])['code'] ?? null;
-            $user->forceFill(['referral_code' => $code])->save();
+            $user->forceFill(['referral_code' => $code ?: User::newReferralCode()])->save();
 
             return $user;
         }
@@ -198,7 +198,7 @@ class AdminController extends Controller
             'support_email' => 'nullable|email|max:150',
             'support_phone' => 'nullable|string|max:30',
             'support_whatsapp' => 'nullable|string|max:30',
-            'max_ad_images' => 'nullable|integer|min:1|max:20',
+            'max_ad_images' => 'nullable|integer|min:1|max:5',
             'privacy_policy' => 'nullable|string|max:20000',
         ]);
         foreach ($data as $key => $value) {

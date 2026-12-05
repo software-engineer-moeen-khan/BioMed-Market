@@ -16,6 +16,26 @@ class User extends Authenticatable
 
     protected $casts = ['password' => 'hashed', 'is_admin' => 'boolean', 'banned_at' => 'datetime'];
 
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            $user->referral_code ??= static::newReferralCode();
+        });
+    }
+
+    /** A random code like BM7KQ2XA; letters that look alike (0/O, 1/I) are left out. */
+    public static function newReferralCode(): string
+    {
+        do {
+            $code = 'BM';
+            for ($i = 0; $i < 6; $i++) {
+                $code .= 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[random_int(0, 31)];
+            }
+        } while (static::where('referral_code', $code)->exists());
+
+        return $code;
+    }
+
     public function store()
     {
         return $this->hasOne(Store::class);

@@ -1,0 +1,317 @@
+[
+  {
+    "name": "Shaukat Khanum Memorial Cancer Hospital & Research Centre",
+    "speciality": "Cancer care",
+    "city": "Lahore",
+    "address": "7-A, Block R-3, M.A. Johar Town, Lahore 54000",
+    "phone": "042-35905000",
+    "email": null,
+    "website": "https://shaukatkhanum.org.pk"
+  },
+  {
+    "name": "Mayo Hospital",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Lahore",
+    "address": "Hospital Road, Anarkali, Lahore 54000",
+    "phone": "042-99211127",
+    "email": "mayohospitallahore@gmail.com",
+    "website": "https://mayohospital.gop.pk"
+  },
+  {
+    "name": "Jinnah Hospital Lahore",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Lahore",
+    "address": "Allama Shabbir Ahmad Usmani Road, Faisal Town, Lahore",
+    "phone": "042-99231480",
+    "email": null,
+    "website": "https://aimc.edu.pk/jinnah-hospital-lahore/"
+  },
+  {
+    "name": "Punjab Institute of Cardiology",
+    "speciality": "Cardiology",
+    "city": "Lahore",
+    "address": "Ghaus-ul-Azam (Jail) Road, Shadman, Lahore",
+    "phone": "042-99203051",
+    "email": "punjab.cardiology@gmail.com",
+    "website": "https://pic.punjab.gov.pk"
+  },
+  {
+    "name": "Doctors Hospital & Medical Center",
+    "speciality": "Multi-speciality",
+    "city": "Lahore",
+    "address": "152-G/1, Canal Bank, Johar Town, Lahore 54590",
+    "phone": "042-111-223-377",
+    "email": "info@dhmc.com.pk",
+    "website": "https://doctorshospital.com.pk"
+  },
+  {
+    "name": "The Aga Khan University Hospital",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Karachi",
+    "address": "Stadium Road, P.O. Box 3500, Karachi 74800",
+    "phone": "021-111-911-911",
+    "email": "akuh.information@aku.edu",
+    "website": "https://hospitals.aku.edu/pakistan"
+  },
+  {
+    "name": "Jinnah Postgraduate Medical Centre (JPMC)",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Karachi",
+    "address": "Rafiqui Shaheed Road, Karachi 75510",
+    "phone": "021-99201300",
+    "email": null,
+    "website": "https://jpmc.edu.pk"
+  },
+  {
+    "name": "Liaquat National Hospital",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Karachi",
+    "address": "Stadium Road, Karachi 74800",
+    "phone": "021-111-456-456",
+    "email": "info@lnh.edu.pk",
+    "website": "https://www.lnh.edu.pk"
+  },
+  {
+    "name": "National Institute of Cardiovascular Diseases (NICVD)",
+    "speciality": "Cardiology",
+    "city": "Karachi",
+    "address": "Rafiqui (H.J.) Shaheed Road, Karachi 75510",
+    "phone": "021-99201271",
+    "email": "info@nicvd.org",
+    "website": "https://nicvd.org"
+  },
+  {
+    "name": "The Indus Hospital, Korangi Campus",
+    "speciality": "Multi-speciality (free of cost)",
+    "city": "Karachi",
+    "address": "Plot C-76, Sector 31/5, Opposite Darussalam Society, Korangi Crossing, Karachi 75190",
+    "phone": "021-111-111-880",
+    "email": "crd@tih.org.pk",
+    "website": "https://indushospital.org.pk"
+  },
+  {
+    "name": "Pakistan Institute of Medical Sciences (PIMS)",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Islamabad",
+    "address": "Ibn-e-Sina Road, G-8/3, Islamabad",
+    "phone": "051-9261170",
+    "email": "info@pims.gov.pk",
+    "website": "https://pims.gov.pk"
+  },
+  {
+    "name": "Federal Government Polyclinic Hospital (FGPC)",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Islamabad",
+    "address": "44 Luqman Hakeem Road, G-6/2, Islamabad",
+    "phone": "051-9218300",
+    "email": "info@fgpc.gov.pk",
+    "website": "https://fgpc.gov.pk"
+  },
+  {
+    "name": "Shifa International Hospital",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Islamabad",
+    "address": "Pitras Bukhari Road, Sector H-8/4, Islamabad",
+    "phone": "051-8464646",
+    "email": "info@shifa.com.pk",
+    "website": "https://www.shifa.com.pk"
+  },
+  {
+    "name": "Kulsum International Hospital",
+    "speciality": "Multi-speciality",
+    "city": "Islamabad",
+    "address": "Kulsum Plaza, 2020 Blue Area, Jinnah Avenue, Islamabad",
+    "phone": "051-8446666",
+    "email": "info@kih.com.pk",
+    "website": "https://kih.com.pk"
+  },
+  {
+    "name": "Maroof International Hospital",
+    "speciality": "Multi-speciality",
+    "city": "Islamabad",
+    "address": "10th Avenue, F-10 Markaz, Islamabad",
+    "phone": "051-111-644-911",
+    "email": "info@maroof.com.pk",
+    "website": "https://www.maroof.com.pk"
+  },
+  {
+    "name": "Holy Family Hospital",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Rawalpindi",
+    "address": "Holy Family Road, Block F, Satellite Town, Rawalpindi",
+    "phone": "051-9290359",
+    "email": null,
+    "website": "https://rmur.edu.pk/holy-family-hospital/"
+  },
+  {
+    "name": "Benazir Bhutto Hospital",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Rawalpindi",
+    "address": "Murree Road, near Chandni Chowk, Rawalpindi",
+    "phone": null,
+    "email": null,
+    "website": "https://rmur.edu.pk/benazir-bhutto-hospital/"
+  },
+  {
+    "name": "Rawalpindi Institute of Cardiology (RIC)",
+    "speciality": "Cardiology",
+    "city": "Rawalpindi",
+    "address": "Rawal Road, Rawalpindi",
+    "phone": "051-9281111",
+    "email": "info@ric.gop.pk",
+    "website": "https://ric.gop.pk"
+  },
+  {
+    "name": "Armed Forces Institute of Cardiology & National Institute of Heart Diseases (AFIC/NIHD)",
+    "speciality": "Cardiology",
+    "city": "Rawalpindi",
+    "address": "Military Hospital Road, The Mall, Rawalpindi 46000",
+    "phone": "051-9271002",
+    "email": null,
+    "website": "https://afic.gov.pk"
+  },
+  {
+    "name": "Fauji Foundation Hospital Rawalpindi",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Rawalpindi",
+    "address": "Jhelum Road (G.T. Road), Rawalpindi",
+    "phone": "051-5788150",
+    "email": "ffh.rawalpindi@fauji.org.pk",
+    "website": "https://ffhrwp.pk"
+  },
+  {
+    "name": "Government Allama Iqbal Memorial Teaching Hospital",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Sialkot",
+    "address": "Commissioner Road, Sialkot",
+    "phone": "052-9250062",
+    "email": null,
+    "website": "https://kmsmc.edu.pk/aimth"
+  },
+  {
+    "name": "Government Sardar Begum Teaching Hospital",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Sialkot",
+    "address": "Bijli Mohalla, Sialkot",
+    "phone": "052-9250128",
+    "email": null,
+    "website": null
+  },
+  {
+    "name": "Combined Military Hospital (CMH) Sialkot",
+    "speciality": "Multi-speciality",
+    "city": "Sialkot",
+    "address": "Aziz Bhatti Shaheed Road, Sialkot Cantonment, Sialkot",
+    "phone": null,
+    "email": null,
+    "website": null
+  },
+  {
+    "name": "Bethania Hospital",
+    "speciality": "Multi-speciality, TB care (charitable)",
+    "city": "Sialkot",
+    "address": "Kashmir Road, Pakka Garha, Sialkot",
+    "phone": null,
+    "email": null,
+    "website": null
+  },
+  {
+    "name": "Islam Teaching Hospital (Islam Medical & Dental College)",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Sialkot",
+    "address": "7-KM, Pasrur Road, Sialkot",
+    "phone": "052-3310611",
+    "email": null,
+    "website": "https://www.imdc.edu.pk"
+  },
+  {
+    "name": "Nishtar Hospital",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Multan",
+    "address": "Nishtar Road, Multan",
+    "phone": "061-9200231",
+    "email": null,
+    "website": "https://nmu.edu.pk"
+  },
+  {
+    "name": "Chaudhry Pervaiz Elahi Institute of Cardiology (CPEIC)",
+    "speciality": "Cardiology",
+    "city": "Multan",
+    "address": "Abdali Road, near Nawan Shehar Chowk, Multan",
+    "phone": "061-9201046",
+    "email": "cpeice.mic@gmail.com",
+    "website": "https://cpeic.punjab.gov.pk"
+  },
+  {
+    "name": "Children's Hospital & Institute of Child Health Multan",
+    "speciality": "Children's hospital",
+    "city": "Multan",
+    "address": "Fawara Chowk, Abdali Road, Multan",
+    "phone": "061-9201431",
+    "email": null,
+    "website": "https://chm.punjab.gov.pk"
+  },
+  {
+    "name": "Mukhtar A. Sheikh Memorial Welfare Hospital",
+    "speciality": "Multi-speciality",
+    "city": "Multan",
+    "address": "Adjacent to Pakarab Fertilizers Ltd, Main Khanewal Road, Multan",
+    "phone": "061-111-627-628",
+    "email": null,
+    "website": "https://mashospital.org"
+  },
+  {
+    "name": "City Hospital Multan",
+    "speciality": "Multi-speciality",
+    "city": "Multan",
+    "address": "La Salle Road, Peer Khurshid Colony, Multan",
+    "phone": "061-6510367",
+    "email": "info@cityhospital.com.pk",
+    "website": "https://cityhospital.com.pk"
+  },
+  {
+    "name": "Lady Reading Hospital (LRH)",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Peshawar",
+    "address": "Soekarno Road, near Qila Bala Hisar, Peshawar City, Peshawar",
+    "phone": "091-9211430",
+    "email": "info@lrh.edu.pk",
+    "website": "https://lrh.edu.pk"
+  },
+  {
+    "name": "Khyber Teaching Hospital (KTH)",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Peshawar",
+    "address": "University Road, University Town, Peshawar",
+    "phone": "091-9224400",
+    "email": null,
+    "website": "https://kth.edu.pk"
+  },
+  {
+    "name": "Hayatabad Medical Complex (HMC)",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Peshawar",
+    "address": "Phase 4, Hayatabad, Peshawar",
+    "phone": "091-9217140",
+    "email": "info@hmckp.gov.pk",
+    "website": "https://www.hmckp.gov.pk"
+  },
+  {
+    "name": "Rehman Medical Institute (RMI)",
+    "speciality": "Teaching hospital, Multi-speciality",
+    "city": "Peshawar",
+    "address": "5-B/2, Phase V, Hayatabad, Peshawar",
+    "phone": "091-5838666",
+    "email": "info@rmi.edu.pk",
+    "website": "https://www.rmi.edu.pk"
+  },
+  {
+    "name": "Northwest General Hospital & Research Centre",
+    "speciality": "Multi-speciality",
+    "city": "Peshawar",
+    "address": "Passport Office Road, Sector A-3, Phase V, Hayatabad, Peshawar",
+    "phone": "091-111-583-880",
+    "email": "info@nwgh.pk",
+    "website": "https://nwgh.pk"
+  }
+]

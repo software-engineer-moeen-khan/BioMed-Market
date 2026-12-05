@@ -27,6 +27,9 @@ const P = {
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   box: '<path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/>',
   out: '<path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M3 3l18 18M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -36,6 +39,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
 const money = n => 'Rs ' + Number(n).toLocaleString('en-PK');
+const priceOf = a => a.call_for_price ? 'Call for Price' : money(a.price);
+const MAX_PICS = 5;
 const ago = d => { const m = (Date.now() - new Date(d)) / 6e4; return m < 60 ? Math.max(1, m | 0) + 'm ago' : m < 1440 ? (m / 60 | 0) + 'h ago' : (m / 1440 | 0) + 'd ago'; };
 const opts = (o, sel) => (Array.isArray(o) ? o.map(v => Array.isArray(v) ? v : [v, v]) : Object.entries(o)).map(([v, t]) => `<option value="${esc(v)}" ${String(sel ?? '') === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('');
 const waNum = n => { n = String(n || '').replace(/\D/g, ''); return n.startsWith('0') ? '92' + n.slice(1) : n; };
@@ -103,8 +108,9 @@ function shrink(file) {
 async function fd(form) {
   const d = new FormData();
   for (const el of form.elements) {
-    if (!el.name) continue;
-    if (el.type === 'file') { for (const file of el.files) d.append(el.name, await shrink(file), 'photo.jpg'); }
+    if (!el.name || el.disabled) continue;
+    if (el.type === 'checkbox') d.append(el.name, el.checked ? 1 : 0);
+    else if (el.type === 'file') { for (const file of el.files) d.append(el.name, await shrink(file), 'photo.jpg'); }
     else d.append(el.name, el.value);
   }
   return d;
@@ -148,7 +154,7 @@ function logout(silent) {
 }
 
 const pic = a => a.images && a.images[0] ? a.images[0].url : '';
-const card = a => `<a class="card" href="#/ad/${a.id}"><div class="ph">${pic(a) ? `<img src="${esc(pic(a))}" loading="lazy">` : ic('camera')}<span class="tag">${a.is_offer ? 'Offer' : COND[a.condition]}</span></div><div class="cb"><b>${money(a.price)}</b><p>${esc(a.title)}</p><small>${ic('pin')}${esc(a.store ? a.store.city : '')}</small></div></a>`;
+const card = a => `<a class="card" href="#/ad/${a.id}"><div class="ph">${pic(a) ? `<img src="${esc(pic(a))}" loading="lazy">` : ic('camera')}<span class="tag">${a.is_offer ? 'Offer' : COND[a.condition]}</span></div><div class="cb"><b>${priceOf(a)}</b><p>${esc(a.title)}</p><small>${ic('pin')}${esc(a.store ? a.store.city : '')}</small></div></a>`;
 const grid = (list, none) => list.length ? `<div class="grid">${list.map(card).join('')}</div>` : EMPTY(none);
 const thumb = a => pic(a) ? `<img class="av sq" src="${esc(pic(a))}">` : `<span class="av sq">${ic('camera')}</span>`;
 const avatar = s => s.logo_url ? `<img class="av" src="${esc(s.logo_url)}">` : `<span class="av">${esc((s.name || '?')[0].toUpperCase())}</span>`;
@@ -203,7 +209,7 @@ async function adDetail(id) {
     <section class="pad">
       ${a.status !== 'published' ? `<div class="note ${a.status}"><b>${STATUS[a.status]}</b>${a.rejection_reason ? '<br>' + esc(a.rejection_reason) : ''}</div>` : ''}
       ${a.is_offer ? '<div class="note approved"><b>Special offer</b></div>' : ''}
-      <div class="row"><h2 class="price">${money(a.price)}</h2><button class="ib fav ${a.is_favorite ? 'on' : ''}" onclick="fav(${a.id},this)">${ic('heart')}</button></div>
+      <div class="row"><h2 class="price">${priceOf(a)}</h2><button class="ib fav ${a.is_favorite ? 'on' : ''}" onclick="fav(${a.id},this)">${ic('heart')}</button></div>
       <h3>${esc(a.title)}</h3>
       <table class="info">${rows.map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table>
       ${a.description ? `<h4>Description</h4><p class="txt">${esc(a.description)}</p>` : ''}
@@ -345,10 +351,17 @@ function authForm(mode) {
   view(`<section class="pad auth">${BRAND}<h2>${login ? 'Welcome back' : 'Create your account'}</h2>
     <form onsubmit="return send(event,'/${mode}',null,onAuth)">
       ${login ? '' : '<input name="name" placeholder="Full name" required><input name="phone" placeholder="Phone (03xx xxxxxxx)" inputmode="tel"><input name="referral_code" placeholder="Referral code (optional)">'}
-      <input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" minlength="6" required>
+      <input name="email" type="email" placeholder="Email" required><div class="pw"><input name="password" type="password" placeholder="Password" minlength="6" required><button type="button" class="eye" onclick="peek(this)" aria-label="Show password">${ic('eye')}</button></div>
       <button class="btn">${login ? 'Log in' : 'Sign up'}</button>
     </form>
     <p class="alt">${login ? 'New here?' : 'Already have an account?'} <a onclick="authForm('${login ? 'register' : 'login'}')">${login ? 'Create an account' : 'Log in'}</a></p><p class="alt"><a href="#/help">Help & Support</a> · <a href="#/privacy">Privacy Policy</a></p></section>`);
+}
+
+function peek(b) {
+  const i = b.previousElementSibling, show = i.type === 'password';
+  i.type = show ? 'text' : 'password';
+  b.innerHTML = ic(show ? 'eyeOff' : 'eye');
+  b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
 }
 
 async function onAuth(r) {
@@ -367,6 +380,7 @@ async function account() {
   if (!S.user) return authForm('login');
   const u = S.user, st = u.store;
   view(`<section class="pad profile"><span class="av big">${esc(u.name[0].toUpperCase())}</span><div><h3>${esc(u.name)}</h3><small>${esc(u.email)}</small><small>${esc(u.phone || '')}</small></div><button class="link" onclick="editProfile()">Edit</button></section>
+    ${u.referral_code ? `<section class="pad refer"><small>Your referral code</small><div class="code"><b>${esc(u.referral_code)}</b><button class="btn ghost" onclick="copyText('${esc(u.referral_code)}')">${ic('copy')}Copy</button><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent('Join BioMed Market with my referral code: ' + u.referral_code)}">${ic('chat')}Share</a></div><small>${u.referrals_count ? `${u.referrals_count} ${u.referrals_count === 1 ? 'person has' : 'people have'} joined with your code.` : 'Share it with friends. They enter it when they sign up.'}</small></section>` : ''}
     ${menu('#/my-store', 'store', st ? 'My Store' : 'Start your own store', st ? `<small class="st ${st.status}">${st.status === 'pending' ? 'Under review' : st.status}</small>` : '<small>Register as a seller to post ads</small>')}
     ${menu('#/my-ads', 'box', 'My Ads')}${menu('#/favorites', 'heart', 'Saved ads')}${menu('#/notifications', 'bell', 'Notifications')}
     ${u.is_admin ? menu('#/admin', 'shield', 'Admin Panel') : ''}
@@ -374,6 +388,22 @@ async function account() {
     <a class="item" onclick="logout()"><span class="av">${ic('out')}</span><div><b>Log out</b></div></a>
     <a class="item danger" onclick="deleteAccount()"><span class="av">${ic('trash')}</span><div><b>Delete account</b></div></a>
     <p class="ver">BioMed Market · Version 1.0</p>`);
+}
+
+function copyText(t) {
+  const done = () => toast('Copied: ' + t);
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(done, () => copyOld(t, done));
+  copyOld(t, done);
+}
+
+function copyOld(t, done) {
+  const x = document.createElement('textarea');
+  x.value = t;
+  x.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(x);
+  x.select();
+  try { document.execCommand('copy'); done(); } catch (e) { toast('Could not copy', true); }
+  x.remove();
 }
 
 function editProfile() {
@@ -413,7 +443,7 @@ async function myAds() {
   view(LOADING);
   const l = await api('/my-ads');
   const st = S.user.store, used = l.filter(a => !['archived', 'banned'].includes(a.status)).length;
-  view(`<section class="pad"><a class="btn" href="#/ad-form">${ic('plus')}Post a new ad</a>${st ? `<small style="margin-top:8px">Using ${used} of ${st.ad_slots} ad slots</small>` : ''}</section>` + (l.length ? l.map(a => `<a class="item" href="#/ad-form/${a.id}">${thumb(a)}<div><b>${esc(a.title)}</b><small>${money(a.price)}</small><small class="st ${a.status}">${STATUS[a.status]}</small></div>${ic('chev')}</a>`).join('') : EMPTY('You have not posted any ads yet.')));
+  view(`<section class="pad"><a class="btn" href="#/ad-form">${ic('plus')}Post a new ad</a>${st ? `<small style="margin-top:8px">Using ${used} of ${st.ad_slots} ad slots</small>` : ''}</section>` + (l.length ? l.map(a => `<a class="item" href="#/ad-form/${a.id}">${thumb(a)}<div><b>${esc(a.title)}</b><small>${priceOf(a)}</small><small class="st ${a.status}">${STATUS[a.status]}</small></div>${ic('chev')}</a>`).join('') : EMPTY('You have not posted any ads yet.')));
 }
 
 const rep = (g, o = {}) => g === 'properties'
@@ -434,16 +464,17 @@ async function adForm(id) {
     ${a.status === 'review' ? '<div class="note review"><b>Ad under review</b><br>Saving changes will keep it in the review queue only if you submit again.</div>' : ''}
     ${a.status === 'banned' ? `<div class="note banned"><b>Ad banned</b><br>${esc(a.rejection_reason || '')}</div>` : ''}
     <form>
-      <h4 style="margin-top:0">Photos</h4>
-      <div class="pics">${a.images.map(i => `<div><img src="${esc(i.url)}"><button type="button" onclick="delImage(${i.id},this)">×</button></div>`).join('')}</div>
-      <label class="up">${ic('camera')}<span>Add photos</span><input type="file" name="images[]" accept="image/*" multiple onchange="this.previousElementSibling.textContent=this.files.length?this.files.length+' photo(s) selected':'Add photos'"></label>
-      <label>Title<input name="title" value="${v('title')}" maxlength="200" required></label>
-      <label>Department<select name="department_id" required>${opts([['', 'Select department'], ...S.deps.map(d => [d.id, d.name])], a.department_id)}</select></label>
-      <div class="two"><label>Product condition<select name="condition">${opts(COND, a.condition)}</select></label><label>Quantity<input name="quantity" type="number" min="1" value="${a.quantity ?? 1}" required></label></div>
-      <label>Price per item (Rs)<input name="price" type="number" min="0" step="0.01" value="${v('price')}" required></label>
+      <h4 style="margin-top:0">Photos <i class="req">*</i></h4><small>Up to ${MAX_PICS} photos</small>
+      <div class="pics" id="pics">${a.images.map(i => `<div><img src="${esc(i.url)}"><button type="button" onclick="delImage(${i.id},this)">×</button></div>`).join('')}</div>
+      <label class="up">${ic('camera')}<span>Add photos</span><input type="file" name="images[]" accept="image/*" multiple onchange="pickPics(this)"></label>
+      <label>Title <i class="req">*</i><input name="title" value="${v('title')}" maxlength="200" required></label>
+      <label>Department <i class="req">*</i><select name="department_id" required>${opts([['', 'Select department'], ...S.deps.map(d => [d.id, d.name])], a.department_id)}</select></label>
+      <div class="two"><label>Product condition <i class="req">*</i><select name="condition" required>${opts([['', 'Select condition'], ...Object.entries(COND)], a.condition)}</select></label><label>Quantity <i class="req">*</i><input name="quantity" type="number" min="1" value="${a.quantity ?? 1}" required></label></div>
+      <label class="sw"><input type="checkbox" name="call_for_price" ${a.call_for_price ? 'checked' : ''} onchange="callForPrice(this)"><span></span>Call for Price<small>Turn on to hide the price. Buyers will contact you for it.</small></label>
+      <label id="pricebox" ${a.call_for_price ? 'hidden' : ''}>Price per item (Rs) <i class="req">*</i><input name="price" type="number" min="0" step="0.01" value="${v('price')}" ${a.call_for_price ? 'disabled' : 'required'}></label>
       <div class="two"><label>Make<input name="make" value="${v('make')}" maxlength="100"></label><label>Model<input name="model" value="${v('model')}" maxlength="100"></label></div>
       <label>Manufacturing date<input name="manufactured_on" type="date" value="${v('manufactured_on')}"></label>
-      <label>Description<textarea name="description" rows="4">${v('description')}</textarea></label>
+      <label>Description <i class="req">*</i><textarea name="description" rows="4" maxlength="5000" required>${v('description')}</textarea></label>
       <h4>Custom properties</h4><small>Short details shown in the product info table</small>
       <div id="properties">${a.properties.map(p => rep('properties', p)).join('')}</div><button type="button" class="link" onclick="addRep('properties')">+ Add property</button>
       <h4>Additional information</h4><small>Detailed sections shown below the description</small>
@@ -455,12 +486,32 @@ async function adForm(id) {
   </section>`);
 }
 
+function callForPrice(c) {
+  const box = $('#pricebox'), p = box.querySelector('input');
+  box.hidden = c.checked;
+  p.disabled = c.checked;
+  p.required = !c.checked;
+}
+
+const picCount = () => $('#pics').children.length;
+
+function pickPics(el) {
+  const room = MAX_PICS - picCount();
+  if (el.files.length > room) {
+    toast(room <= 0 ? `This ad already has ${MAX_PICS} photos. Remove one to add another.` : room === MAX_PICS ? `You can add up to ${MAX_PICS} photos.` : `You can add only ${room} more photo${room === 1 ? '' : 's'} (max ${MAX_PICS}).`, true);
+    el.value = '';
+  }
+  el.previousElementSibling.textContent = el.files.length ? el.files.length + ' photo(s) selected' : 'Add photos';
+}
+
 function addRep(g) { $('#' + g).insertAdjacentHTML('beforeend', rep(g)); }
 
 const delImage = (id, el) => run(async () => { await api('/ad-images/' + id, { method: 'DELETE' }); el.parentNode.remove(); });
 
 function saveAd(btn, id, submit) {
-  const f = btn.form, n = {};
+  const f = btn.form, n = {}, total = picCount() + f.querySelector('[type=file]').files.length;
+  if (!total) return toast('Add at least one photo.', true);
+  if (total > MAX_PICS) return toast(`You can add up to ${MAX_PICS} photos.`, true);
   if (!f.reportValidity()) return;
   f.querySelectorAll('.rep').forEach(row => {
     const els = [...row.querySelectorAll('[data-k]')];
@@ -507,7 +558,7 @@ async function adminList(kind) {
   let html = '';
   if (kind === 'ads') {
     const l = (await api('/admin/ads?status=' + AF.ads)).data;
-    html = seg('ads', { review: 'To review', published: 'Published', rejected: 'Rejected', banned: 'Banned', '': 'All' }) + (l.map(a => `<div class="item col"><a class="item in" href="#/ad/${a.id}">${thumb(a)}<div><b>${esc(a.title)}</b><small>${esc(a.store ? a.store.name : '')} · ${money(a.price)}</small><small class="st ${a.status}">${STATUS[a.status]}${a.is_offer ? ' · Offer' : ''}</small></div>${ic('chev')}</a><div class="acts">${a.status === 'review' ? btn('Approve', `act('/admin/ads/${a.id}/approve')`, 'ok') + btn('Reject', why('Reject ad', `/admin/ads/${a.id}/reject`)) : ''}${a.status === 'published' ? btn(a.is_offer ? 'Remove offer' : 'Mark as offer', `act('/admin/ads/${a.id}/offer')`) + btn('Priority: ' + a.priority, set('Priority 0-999, higher shows first', `/admin/ads/${a.id}/priority`, 'priority', a.priority)) : ''}${a.status === 'banned' ? btn('Unban', `act('/admin/ads/${a.id}/unban')`) : btn('Ban', why('Ban ad', `/admin/ads/${a.id}/ban`), 'bad')}</div></div>`).join('') || EMPTY('Nothing here.'));
+    html = seg('ads', { review: 'To review', published: 'Published', rejected: 'Rejected', banned: 'Banned', '': 'All' }) + (l.map(a => `<div class="item col"><a class="item in" href="#/ad/${a.id}">${thumb(a)}<div><b>${esc(a.title)}</b><small>${esc(a.store ? a.store.name : '')} · ${priceOf(a)}</small><small class="st ${a.status}">${STATUS[a.status]}${a.is_offer ? ' · Offer' : ''}</small></div>${ic('chev')}</a><div class="acts">${a.status === 'review' ? btn('Approve', `act('/admin/ads/${a.id}/approve')`, 'ok') + btn('Reject', why('Reject ad', `/admin/ads/${a.id}/reject`)) : ''}${a.status === 'published' ? btn(a.is_offer ? 'Remove offer' : 'Mark as offer', `act('/admin/ads/${a.id}/offer')`) + btn('Priority: ' + a.priority, set('Priority 0-999, higher shows first', `/admin/ads/${a.id}/priority`, 'priority', a.priority)) : ''}${a.status === 'banned' ? btn('Unban', `act('/admin/ads/${a.id}/unban')`) : btn('Ban', why('Ban ad', `/admin/ads/${a.id}/ban`), 'bad')}</div></div>`).join('') || EMPTY('Nothing here.'));
   } else if (kind === 'stores') {
     const l = await api('/admin/stores?status=' + AF.stores);
     html = seg('stores', { pending: 'To review', approved: 'Approved', rejected: 'Rejected', banned: 'Banned', '': 'All' }) + (l.map(s => `<div class="item col"><div class="item in">${avatar(s)}<div><b>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</b><small>${esc(s.owner_name)} · ${esc(s.city)}</small><small>${esc(s.whatsapp)} · ${esc(s.user ? s.user.email : '')}</small><small class="st ${s.status}">${s.status === 'pending' ? 'Under review' : s.status}${s.hide_contact ? ' · contact hidden' : ''}${s.is_banner ? ' · on home banner' : ''}</small></div></div><div class="acts">${btn('ID cards', `idCards(${s.id})`)}${s.status !== 'approved' ? btn('Approve', `act('/admin/stores/${s.id}/approve')`, 'ok') : btn(s.is_verified ? 'Remove verified' : 'Mark verified', `act('/admin/stores/${s.id}/verify')`) + btn('Ad slots: ' + s.ad_slots, set('Ad slots', `/admin/stores/${s.id}/slots`, 'slots', s.ad_slots)) + btn(s.is_banner ? 'Remove from banner' : 'Show on banner', `act('/admin/stores/${s.id}/banner')`) + btn(s.hide_contact ? 'Show contact' : 'Hide contact', `act('/admin/stores/${s.id}/contact')`) + btn('Ban', why('Ban store', `/admin/stores/${s.id}/ban`), 'bad')}${s.status === 'pending' ? btn('Reject', why('Reject store', `/admin/stores/${s.id}/reject`), 'bad') : ''}</div></div>`).join('') || EMPTY('Nothing here.'));
@@ -528,7 +579,7 @@ async function adminList(kind) {
       <label>Support email<input name="support_email" type="email" value="${v('support_email')}"></label>
       <label>Support phone<input name="support_phone" value="${v('support_phone')}" inputmode="tel"></label>
       <label>WhatsApp number<input name="support_whatsapp" value="${v('support_whatsapp')}" inputmode="tel"></label>
-      <label>Max photos per ad<input name="max_ad_images" type="number" min="1" max="20" value="${v('max_ad_images') || 8}"></label>
+      <label>Max photos per ad (1-5)<input name="max_ad_images" type="number" min="1" max="5" value="${v('max_ad_images') || 5}"></label>
       <label>Privacy policy<textarea name="privacy_policy" rows="8">${v('privacy_policy')}</textarea></label>
       <button class="btn">Save settings</button></form></section>`;
   } else {
