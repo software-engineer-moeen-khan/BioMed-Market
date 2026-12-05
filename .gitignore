@@ -7,3 +7,4 @@ android/app/build/
 android/local.properties
 .DS_Store
 *.apk
+hosting-secrets.txt

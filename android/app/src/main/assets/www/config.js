@@ -1,1 +1,1 @@
-window.API_BASE = 'http://10.44.61.182:8010/api';
+window.API_BASE = 'https://biomedmarket.alwaysdata.net/api';

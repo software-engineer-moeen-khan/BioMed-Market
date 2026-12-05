@@ -21,7 +21,7 @@ The phone and the computer must be on the same Wi-Fi network.
 
 ## API address used by the app
 
-Set in `android/app/src/main/assets/www/config.js`. Change the IP there and rebuild the APK when the computer's IP changes.
+Set in `android/app/src/main/assets/www/config.js`: `https://biomedmarket.alwaysdata.net/api`. Keep it unchanged: a new address means every user has to install a new APK. For local testing, point it at the computer's IP and do not commit that change.
 
 ## Demo logins
 
@@ -33,14 +33,19 @@ Created by `backend/database/seeders/DatabaseSeeder.php`. The password is `SEED_
 
 ## Hosting
 
-The backend runs on Render's free plan from `backend/Dockerfile` (settings in `render.yaml`), with a TiDB Cloud database.
+The backend and its MySQL (MariaDB) database run on alwaysdata's free plan (100 MB, no card) at `https://biomedmarket.alwaysdata.net`. The site's root is `~/biomed/backend/public` on the server, and `public/app` links to the web version of the app.
 
-- Render wipes the server's disk on every restart, so `FILES_IN_DATABASE=true` keeps uploaded images in the database (`stored_files` tables) instead of `storage/`.
-- Each start runs the migrations, and adds the demo data only when the database has no users.
-- Secrets (`APP_KEY`, the `DB_*` values, `SEED_PASSWORD`) are set in the Render dashboard, not in the repository.
-- A free server sleeps after 15 minutes without requests and takes about a minute to wake.
+- Secrets live only in `~/biomed/backend/.env` on the server; a local copy is kept in `hosting-secrets.txt`, which git ignores.
+- `FILES_IN_DATABASE=true` keeps uploaded images in the database (`stored_files` tables).
+- The free plan's 100 MB covers the code and the database together. Check it under Usage in the alwaysdata panel.
 
-To try the image locally: `docker build -f backend/Dockerfile -t biomed-market .` from the repository root.
+To deploy a new version after pushing to `main`:
+
+```bash
+ssh biomedmarket@ssh-biomedmarket.alwaysdata.net 'cd biomed && git pull -q && cd backend && composer install --no-dev -o -q && php artisan migrate --force && php artisan config:cache && php artisan route:cache'
+```
+
+`backend/Dockerfile` builds a container image of the backend, for hosts that run one: `docker build -f backend/Dockerfile -t biomed-market .` from the repository root.
 
 ## Build the APK
 
