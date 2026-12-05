@@ -1,7 +1,11 @@
 const API = window.API_BASE;
 const S = { token: localStorage.getItem('token'), user: null, deps: [] };
 const F = { q: '', department_id: '', condition: '', city: '' };
-const AF = { ads: 'review', stores: 'pending', q: '' };
+const AF = { ads: 'review', stores: 'pending', engineers: 'pending', q: '' };
+const EF = { city: '', speciality: '', emergency: '' };
+const MACHINES = ['Ultrasound', 'X-ray & Radiology', 'CT & MRI', 'Patient Monitoring', 'ICU & Ventilators', 'Laboratory', 'Dental', 'Cardiology (ECG, Echo)', 'Operation Theatre', 'General Biomedical'];
+const SERVICES = ['Repair', 'Installation', 'Maintenance (AMC)', 'Calibration', 'Inspection', 'Training'];
+const BUYER_TYPES = ['Hospital', 'Clinic', 'Laboratory', 'Dealer', 'Other'];
 const CITIES = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala', 'Hyderabad', 'Bahawalpur', 'Sargodha', 'Abbottabad', 'Other'];
 const COND = { new: 'New', used: 'Used', refurbished: 'Refurbished', disposables: 'Disposables', pharma: 'Pharma' };
 const STATUS = { draft: 'Draft', review: 'Under review', published: 'Published', rejected: 'Rejected', archived: 'Archived', banned: 'Banned' };
@@ -30,6 +34,8 @@ const P = {
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M3 3l18 18M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+  wrench: '<path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3-3 8-8-1.3-1.3a4 4 0 0 1-5-5L13 2.4A6 6 0 0 0 14.7 6.3zM3 21l6-6"/>',
+  list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -110,6 +116,7 @@ async function fd(form) {
   for (const el of form.elements) {
     if (!el.name || el.disabled) continue;
     if (el.type === 'checkbox') d.append(el.name, el.checked ? 1 : 0);
+    else if (el.multiple) d.append(el.name, [...el.selectedOptions].map(o => o.value).join(', '));
     else if (el.type === 'file') { for (const file of el.files) d.append(el.name, await shrink(file), 'photo.jpg'); }
     else d.append(el.name, el.value);
   }
@@ -167,10 +174,11 @@ async function home() {
   view(`<div id="banners"></div><div id="headline"></div><div class="search">${ic('search')}<input placeholder="Search medical equipment…" value="${esc(F.q)}" oninput="searchAds(this.value)" onkeydown="if(event.key==='Enter'){this.blur();searchAds(this.value,1)}"></div>
     <div class="chips" id="deps"></div>
     <div class="filters"><select onchange="F.condition=this.value;loadAds()">${opts({ '': 'Any condition', ...COND }, F.condition)}</select><select onchange="F.city=this.value;loadAds()">${opts([['', 'All cities'], ...CITIES], F.city)}</select></div>
-    <div class="short"><a href="#/categories">${ic('grid')}<span>Categories</span></a><a href="#/offers">${ic('tag')}<span>Offers</span></a><a href="#/hospitals">${ic('cross')}<span>Hospitals</span></a><a href="#/packages">${ic('box')}<span>Packages</span></a></div>
-    <div id="feed">${LOADING}</div>`);
+    <div class="short"><a href="#/categories">${ic('grid')}<span>Categories</span></a><a href="#/offers">${ic('tag')}<span>Offers</span></a><a href="#/hospitals">${ic('cross')}<span>Hospitals</span></a><a href="#/packages">${ic('box')}<span>Packages</span></a><a href="#/engineers">${ic('wrench')}<span>Engineers</span></a><a href="#/requests">${ic('list')}<span>Buyer Requests</span></a></div>
+    <div id="reqs"></div><div id="feed">${LOADING}</div>`);
   await loadDeps();
   drawExtras();
+  drawReqs();
   drawDeps();
   loadAds();
 }
@@ -191,7 +199,7 @@ function loadAds(page = 1) {
   return run(async () => {
     const r = await api('/ads?' + new URLSearchParams({ ...F, page }));
     if (turn !== loadAds.turn || !feed.isConnected) return;
-    if (page === 1) feed.innerHTML = r.data.length ? '<div class="grid"></div>' : EMPTY('No ads found.');
+    if (page === 1) feed.innerHTML = r.data.length ? '<div class="grid"></div>' : EMPTY(F.q ? `No products found for "${esc(F.q)}".<br>Post a buyer request and sellers will contact you.<a class="btn" href="#/request-form/${encodeURIComponent(F.q)}">${ic('plus')}Post a buyer request</a>` : 'No ads found.');
     if (!r.data.length) return;
     const more = $('.more', feed);
     if (more) more.remove();
@@ -252,6 +260,77 @@ async function storeDetail(id) {
   view(LOADING);
   const [s, ads] = await Promise.all([api('/stores/' + id), api('/ads?store_id=' + id)]);
   view(`<section class="pad shead">${avatar(s)}<h2>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</h2><small>${ic('pin')}${esc(s.address)}, ${esc(s.city)}</small>${s.description ? `<p class="txt">${esc(s.description)}</p>` : ''}${contact(s)}</section><h4 class="pad" style="padding-bottom:0">Ads (${ads.total})</h4>${grid(ads.data, 'No published ads for this store.')}`);
+}
+
+const reqCard = (r, mine) => `<div class="item col"><div class="item in"><span class="av">${ic('list')}</span><div><b>${esc(r.title)}</b><small>${esc(r.buyer_type)} · ${ic('pin')}${esc(r.city)} · ${ago(r.created_at)}</small><small>${[r.condition && COND[r.condition], r.quantity && 'Qty ' + r.quantity, 'Budget: ' + (r.budget || 'ask buyer')].filter(Boolean).map(esc).join(' · ')}</small>${r.details ? `<small>${esc(r.details)}</small>` : ''}${mine ? `<small class="st ${r.status === 'open' ? 'approved' : 'archived'}">${r.status === 'open' ? 'Open' : 'Closed'}</small>` : ''}</div></div><div class="acts">${mine ? `<button class="mini" onclick="act('/buyer-requests/${r.id}/close')">${r.status === 'open' ? 'Close' : 'Reopen'}</button>` : `<a class="mini ok" href="https://wa.me/${waNum(r.whatsapp)}?text=${encodeURIComponent('Hi, I saw your request on BioMed Market: ' + r.title)}">WhatsApp buyer</a>`}${mine || (S.user && S.user.is_admin) ? `<button class="mini bad" onclick="act('/buyer-requests/${r.id}',null,'Request deleted','DELETE')">Delete</button>` : ''}</div></div>`;
+
+async function drawReqs() {
+  const box = $('#reqs'), r = await api('/buyer-requests?per_page=3').catch(() => null);
+  if (!r || !box || !box.isConnected) return;
+  box.innerHTML = `<div class="sec"><h4>What buyers are looking for</h4><a href="#/requests">See all</a></div>${r.data.map(x => reqCard(x)).join('') || '<small class="pad">No requests yet.</small>'}<section class="pad" style="padding-top:8px"><a class="btn ghost" href="#/request-form">${ic('plus')}Post your equipment request</a></section>`;
+}
+
+async function requests() {
+  bar('Buyer Requests', true);
+  view(LOADING);
+  const r = await api('/buyer-requests');
+  view(`<section class="pad"><small>Equipment buyers need right now. Contact them on WhatsApp.</small><a class="btn" style="margin-top:10px" href="#/request-form">${ic('plus')}Post a buyer request</a></section>${r.data.map(x => reqCard(x)).join('') || EMPTY('No open requests yet.')}`);
+}
+
+async function myRequests() {
+  bar('My buyer requests', true);
+  if (!need()) return;
+  view(LOADING);
+  const l = await api('/my-requests');
+  view(`<section class="pad"><a class="btn" href="#/request-form">${ic('plus')}Post a buyer request</a></section>${l.map(x => reqCard(x, 1)).join('') || EMPTY('You have not posted any requests yet.')}`);
+}
+
+async function requestForm(title) {
+  bar('Post a buyer request', true);
+  if (!need()) return;
+  await loadDeps();
+  view(`<section class="pad"><div class="note">Tell sellers what you need. They will contact you on WhatsApp.</div><form onsubmit="return send(event,'/buyer-requests','Request posted',()=>location.hash='/my-requests')">
+    <label>What do you need? <i class="req">*</i><input name="title" maxlength="150" value="${esc(title ? decodeURIComponent(title) : '')}" placeholder="e.g. Used CT scanner 16 slice" required></label>
+    <div class="two"><label>Department<select name="department_id">${opts([['', 'Any'], ...S.deps.map(d => [d.id, d.name])])}</select></label><label>Condition<select name="condition">${opts([['', 'Any'], ['new', 'New'], ['used', 'Used'], ['refurbished', 'Refurbished']])}</select></label></div>
+    <div class="two"><label>Quantity<input name="quantity" type="number" min="1"></label><label>Budget<input name="budget" maxlength="60" placeholder="e.g. Rs 5-7 lakh"></label></div>
+    <div class="two"><label>City <i class="req">*</i><select name="city" required>${opts([['', 'Select city'], ...CITIES])}</select></label><label>You are <i class="req">*</i><select name="buyer_type" required>${opts([['', 'Select'], ...BUYER_TYPES])}</select></label></div>
+    <label>WhatsApp number <i class="req">*</i><input name="whatsapp" value="${esc(S.user.phone || '')}" placeholder="03xx xxxxxxx" inputmode="tel" required></label>
+    <label>Details<textarea name="details" rows="3" maxlength="2000" placeholder="Brand, model, specs, delivery time…"></textarea></label>
+    <button class="btn">Post request</button></form></section>`);
+}
+
+async function engineers() {
+  bar('Engineers', true);
+  view(`<section class="pad" style="padding-bottom:0"><small>Biomedical engineers for repair, installation, maintenance and calibration.</small><a class="btn ghost" style="margin:10px 0" href="#/my-engineer">${ic('wrench')}Register as an engineer</a>
+    <div class="filters" style="padding:0"><select onchange="EF.city=this.value;drawEngineers()">${opts([['', 'All cities'], ...CITIES], EF.city)}</select><select onchange="EF.speciality=this.value;drawEngineers()">${opts([['', 'All machines'], ...MACHINES], EF.speciality)}</select></div>
+    <label class="sw" style="margin-top:8px"><input type="checkbox" ${EF.emergency ? 'checked' : ''} onchange="EF.emergency=this.checked?1:'';drawEngineers()"><span></span>Emergency service only</label></section><div id="list">${LOADING}</div>`);
+  drawEngineers();
+}
+
+async function drawEngineers() {
+  const l = await api('/engineers?' + new URLSearchParams(EF)), box = $('#list');
+  if (!box) return;
+  box.innerHTML = l.map(e => `<div class="item col"><div class="item in">${avatar(e)}<div><b>${esc(e.name)} ${e.is_verified ? VERIFIED : ''}</b><small>${esc(e.speciality)}</small><small>${ic('pin')}${esc(e.city)} · ${e.experience_years} yr experience</small>${e.services ? `<small>${esc(e.services)}</small>` : ''}${e.emergency ? '<small class="st rejected">⚡ Emergency service</small>' : ''}${e.about ? `<small>${esc(e.about)}</small>` : ''}</div></div><div class="acts"><a class="mini" href="tel:${esc(e.phone || e.whatsapp)}">Call</a><a class="mini ok" href="https://wa.me/${waNum(e.whatsapp)}?text=${encodeURIComponent('Hi, I found you on BioMed Market. I need help with ' + e.speciality)}">WhatsApp</a></div></div>`).join('') || EMPTY('No engineers found.');
+}
+
+async function myEngineer() {
+  bar('Engineer profile', true);
+  if (!need()) return;
+  view(LOADING);
+  const e = (await api('/my-engineer')).engineer, v = k => esc(e ? e[k] ?? '' : ''), svc = e && e.services ? e.services.split(', ') : [];
+  const note = !e ? '<div class="note">Register as a service engineer. After admin approval, buyers can find and contact you.</div>'
+    : e.status === 'pending' ? '<div class="note pending"><b>Under review</b><br>Your profile is being reviewed.</div>'
+    : e.status === 'rejected' ? `<div class="note rejected"><b>Profile rejected</b><br>Reason: ${esc(e.rejection_reason || 'Not given')}<br>Update it and save to resubmit.</div>`
+    : `<div class="note approved"><b>Profile approved${e.is_verified ? ' · Verified' : ''}</b><br>Buyers can see you in the Engineers section.</div>`;
+  view(`<section class="pad">${note}<form onsubmit="return send(event,'/my-engineer','Profile saved',route)">
+    <label>Full name <i class="req">*</i><input name="name" value="${e ? v('name') : esc(S.user.name)}" maxlength="150" required></label>
+    <label>Main speciality <i class="req">*</i><select name="speciality" required>${opts([['', 'Select machine type'], ...MACHINES], e && e.speciality)}</select></label>
+    <label>Services you offer<select name="services" multiple>${SERVICES.map(x => `<option ${svc.includes(x) ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    <div class="two"><label>City <i class="req">*</i><select name="city" required>${opts([['', 'Select city'], ...CITIES], e && e.city)}</select></label><label>Experience (years) <i class="req">*</i><input name="experience_years" type="number" min="0" max="60" value="${v('experience_years')}" required></label></div>
+    <div class="two"><label>WhatsApp <i class="req">*</i><input name="whatsapp" value="${e ? v('whatsapp') : esc(S.user.phone || '')}" inputmode="tel" required></label><label>Phone<input name="phone" value="${v('phone')}" inputmode="tel"></label></div>
+    <label>About you<textarea name="about" rows="3" maxlength="2000" placeholder="Brands you work on, training, company…">${v('about')}</textarea></label>
+    <label class="sw"><input type="checkbox" name="emergency" ${e && e.emergency ? 'checked' : ''}><span></span>Emergency service<small>Available for urgent breakdown calls</small></label>
+    <button class="btn">${e ? 'Save changes' : 'Submit for review'}</button></form>${e ? `<button class="link danger" onclick="act('/my-engineer',null,'Profile deleted','DELETE')">Delete engineer profile</button>` : ''}</section>`);
 }
 
 async function hospitals() {
@@ -382,7 +461,7 @@ async function account() {
   view(`<section class="pad profile"><span class="av big">${esc(u.name[0].toUpperCase())}</span><div><h3>${esc(u.name)}</h3><small>${esc(u.email)}</small><small>${esc(u.phone || '')}</small></div><button class="link" onclick="editProfile()">Edit</button></section>
     ${u.referral_code ? `<section class="pad refer"><small>Your referral code</small><div class="code"><b>${esc(u.referral_code)}</b><button class="btn ghost" onclick="copyText('${esc(u.referral_code)}')">${ic('copy')}Copy</button><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent('Join BioMed Market with my referral code: ' + u.referral_code)}">${ic('chat')}Share</a></div><small>${u.referrals_count ? `${u.referrals_count} ${u.referrals_count === 1 ? 'person has' : 'people have'} joined with your code.` : 'Share it with friends. They enter it when they sign up.'}</small></section>` : ''}
     ${menu('#/my-store', 'store', st ? 'My Store' : 'Start your own store', st ? `<small class="st ${st.status}">${st.status === 'pending' ? 'Under review' : st.status}</small>` : '<small>Register as a seller to post ads</small>')}
-    ${menu('#/my-ads', 'box', 'My Ads')}${menu('#/favorites', 'heart', 'Saved ads')}${menu('#/notifications', 'bell', 'Notifications')}
+    ${menu('#/my-ads', 'box', 'My Ads')}${menu('#/my-requests', 'list', 'My buyer requests')}${menu('#/my-engineer', 'wrench', 'Engineer profile', '<small>Register as a service engineer</small>')}${menu('#/favorites', 'heart', 'Saved ads')}${menu('#/notifications', 'bell', 'Notifications')}
     ${u.is_admin ? menu('#/admin', 'shield', 'Admin Panel') : ''}
     ${menu('#/packages', 'tag', 'Packages')}${menu('#/help', 'help', 'Help & Support')}${menu('#/privacy', 'shield', 'Privacy Policy')}
     <a class="item" onclick="logout()"><span class="av">${ic('out')}</span><div><b>Log out</b></div></a>
@@ -542,13 +621,13 @@ async function admin() {
   if (!need()) return;
   view(LOADING);
   const s = await api('/admin/stats'), tile = (n, l, to) => `<a class="tile" href="#/admin/${to}"><b>${n}</b><span>${l}</span></a>`;
-  view(`<div class="tiles">${tile(s.pending_ads, 'Ads to review', 'ads')}${tile(s.pending_stores, 'Stores to review', 'stores')}${tile(s.open_reports, 'Open complaints', 'reports')}${tile(s.ads, 'Published ads', 'ads')}${tile(s.stores, 'Approved stores', 'stores')}${tile(s.users, 'Users', 'users')}</div>`
-    + menu('#/admin/ads', 'box', 'Ads', '<small>Review, offers, priority, ban</small>') + menu('#/admin/stores', 'store', 'Stores', '<small>Review, verify, ad slots, banner, ban</small>') + menu('#/admin/users', 'user', 'Users', '<small>Ban, admins, referral codes</small>') + menu('#/admin/reports', 'flag', 'Complaints')
+  view(`<div class="tiles">${tile(s.pending_ads, 'Ads to review', 'ads')}${tile(s.pending_stores, 'Stores to review', 'stores')}${tile(s.pending_engineers, 'Engineers to review', 'engineers')}${tile(s.open_reports, 'Open complaints', 'reports')}${tile(s.ads, 'Published ads', 'ads')}${tile(s.stores, 'Approved stores', 'stores')}${tile(s.users, 'Users', 'users')}</div>`
+    + menu('#/admin/ads', 'box', 'Ads', '<small>Review, offers, priority, ban</small>') + menu('#/admin/stores', 'store', 'Stores', '<small>Review, verify, ad slots, banner, ban</small>') + menu('#/admin/engineers', 'wrench', 'Engineers', '<small>Review, verify</small>') + menu('#/admin/users', 'user', 'Users', '<small>Ban, admins, referral codes</small>') + menu('#/admin/reports', 'flag', 'Complaints')
     + menu('#/admin/departments', 'grid', 'Departments', '<small>Add, rename, reorder, archive</small>') + menu('#/admin/hospitals', 'cross', 'Verified hospitals') + menu('#/admin/packages', 'tag', 'Packages') + menu('#/admin/headlines', 'bell', 'Home headlines') + menu('#/admin/announcements', 'chat', 'Announcements') + menu('#/admin/faqs', 'help', 'FAQs') + menu('#/admin/settings', 'shield', 'Settings', '<small>Support contacts, photo limit, privacy policy</small>'));
 }
 
 async function adminList(kind) {
-  bar({ ads: 'Ads', stores: 'Stores', users: 'Users', reports: 'Complaints', departments: 'Departments', hospitals: 'Verified hospitals', packages: 'Packages', faqs: 'FAQs', headlines: 'Home headlines', announcements: 'Announcements', settings: 'Settings' }[kind], true);
+  bar({ ads: 'Ads', stores: 'Stores', engineers: 'Engineers', users: 'Users', reports: 'Complaints', departments: 'Departments', hospitals: 'Verified hospitals', packages: 'Packages', faqs: 'FAQs', headlines: 'Home headlines', announcements: 'Announcements', settings: 'Settings' }[kind], true);
   if (!need()) return;
   view(LOADING);
   const seg = (k, o) => `<div class="chips" style="padding-bottom:12px">${Object.entries(o).map(([v, t]) => `<button class="chip ${AF[k] === v ? 'on' : ''}" onclick="AF.${k}='${v}';route()">${t}</button>`).join('')}</div>`;
@@ -562,6 +641,9 @@ async function adminList(kind) {
   } else if (kind === 'stores') {
     const l = await api('/admin/stores?status=' + AF.stores);
     html = seg('stores', { pending: 'To review', approved: 'Approved', rejected: 'Rejected', banned: 'Banned', '': 'All' }) + (l.map(s => `<div class="item col"><div class="item in">${avatar(s)}<div><b>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</b><small>${esc(s.owner_name)} · ${esc(s.city)}</small><small>${esc(s.whatsapp)} · ${esc(s.user ? s.user.email : '')}</small><small class="st ${s.status}">${s.status === 'pending' ? 'Under review' : s.status}${s.hide_contact ? ' · contact hidden' : ''}${s.is_banner ? ' · on home banner' : ''}</small></div></div><div class="acts">${btn('ID cards', `idCards(${s.id})`)}${s.status !== 'approved' ? btn('Approve', `act('/admin/stores/${s.id}/approve')`, 'ok') : btn(s.is_verified ? 'Remove verified' : 'Mark verified', `act('/admin/stores/${s.id}/verify')`) + btn('Ad slots: ' + s.ad_slots, set('Ad slots', `/admin/stores/${s.id}/slots`, 'slots', s.ad_slots)) + btn(s.is_banner ? 'Remove from banner' : 'Show on banner', `act('/admin/stores/${s.id}/banner')`) + btn(s.hide_contact ? 'Show contact' : 'Hide contact', `act('/admin/stores/${s.id}/contact')`) + btn('Ban', why('Ban store', `/admin/stores/${s.id}/ban`), 'bad')}${s.status === 'pending' ? btn('Reject', why('Reject store', `/admin/stores/${s.id}/reject`), 'bad') : ''}</div></div>`).join('') || EMPTY('Nothing here.'));
+  } else if (kind === 'engineers') {
+    const l = await api('/admin/engineers?status=' + AF.engineers);
+    html = seg('engineers', { pending: 'To review', approved: 'Approved', rejected: 'Rejected', '': 'All' }) + (l.map(e => `<div class="item col"><div class="item in">${avatar(e)}<div><b>${esc(e.name)} ${e.is_verified ? VERIFIED : ''}</b><small>${esc(e.speciality)} · ${esc(e.city)} · ${e.experience_years} yr</small><small>${esc(e.user ? e.user.email : '')} · ${esc(e.whatsapp)}</small>${e.services ? `<small>${esc(e.services)}</small>` : ''}<small class="st ${e.status}">${e.status}${e.rejection_reason ? ': ' + esc(e.rejection_reason) : ''}</small></div></div><div class="acts">${e.status !== 'approved' ? btn('Approve', `act('/admin/engineers/${e.id}/approve')`, 'ok') : ''}${e.status !== 'rejected' ? btn('Reject', why('Reject engineer', `/admin/engineers/${e.id}/reject`), 'bad') : ''}${btn(e.is_verified ? 'Remove verified' : 'Mark verified', `act('/admin/engineers/${e.id}/verify')`)}</div></div>`).join('') || EMPTY('Nothing here.'));
   } else if (kind === 'users') {
     const l = (await api('/admin/users?q=' + encodeURIComponent(AF.q))).data;
     html = `<div class="search" style="margin-bottom:12px">${ic('search')}<input placeholder="Search by name, email or phone" value="${esc(AF.q)}" oninput="if(!this.value.trim()&&AF.q){AF.q='';route()}" onkeydown="if(event.key==='Enter'){AF.q=this.value.trim();route()}"></div>` + (l.map(u => `<div class="item col"><div class="item in"><span class="av">${esc(u.name[0].toUpperCase())}</span><div><b>${esc(u.name)}${u.is_admin ? ' · Admin' : ''}</b><small>${esc(u.email)}</small><small class="st ${u.banned_at ? 'banned' : 'approved'}">${u.banned_at ? 'Banned' : 'Active'} · ${u.ads_count} ads${u.referral_code ? ` · code ${esc(u.referral_code)} (${u.referrals_count} referred)` : ''}</small></div></div><div class="acts">${u.banned_at ? btn('Unban', `act('/admin/users/${u.id}/unban')`) : u.is_admin ? '' : btn('Ban', why('Ban user', `/admin/users/${u.id}/ban`), 'bad')}${btn(u.is_admin ? 'Remove admin' : 'Make admin', `act('/admin/users/${u.id}/admin')`)}${btn('Referral code', set('Referral code', `/admin/users/${u.id}/referral`, 'code', u.referral_code))}</div></div>`).join('') || EMPTY('No users found.'));
@@ -635,8 +717,8 @@ const routes = [
   [/^\/$/, home], [/^\/ad\/(\d+)$/, adDetail], [/^\/stores$/, stores], [/^\/store\/(\d+)$/, storeDetail],
   [/^\/favorites$/, favorites], [/^\/notifications$/, notifications], [/^\/account$/, account],
   [/^\/my-store$/, myStore], [/^\/my-ads$/, myAds], [/^\/ad-form(?:\/(\d+))?$/, adForm],
-  [/^\/hospitals$/, hospitals], [/^\/categories$/, () => categories()], [/^\/offers$/, offers], [/^\/packages$/, packages], [/^\/help$/, help], [/^\/privacy$/, privacy],
-  [/^\/admin$/, admin], [/^\/admin\/(ads|stores|users|reports|departments|hospitals|packages|faqs|headlines|announcements|settings)$/, adminList],
+  [/^\/hospitals$/, hospitals], [/^\/engineers$/, engineers], [/^\/my-engineer$/, myEngineer], [/^\/requests$/, requests], [/^\/my-requests$/, myRequests], [/^\/request-form(?:\/(.+))?$/, requestForm], [/^\/categories$/, () => categories()], [/^\/offers$/, offers], [/^\/packages$/, packages], [/^\/help$/, help], [/^\/privacy$/, privacy],
+  [/^\/admin$/, admin], [/^\/admin\/(ads|stores|engineers|users|reports|departments|hospitals|packages|faqs|headlines|announcements|settings)$/, adminList],
 ];
 
 async function route() {

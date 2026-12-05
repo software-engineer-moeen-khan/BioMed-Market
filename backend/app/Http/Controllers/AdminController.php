@@ -20,6 +20,7 @@ class AdminController extends Controller
             'users' => User::count(),
             'stores' => Store::where('status', 'approved')->count(),
             'pending_stores' => Store::where('status', 'pending')->count(),
+            'pending_engineers' => \App\Models\Engineer::where('status', 'pending')->count(),
             'ads' => Ad::where('status', 'published')->count(),
             'pending_ads' => Ad::where('status', 'review')->count(),
             'open_reports' => AdReport::where('status', 'open')->count(),

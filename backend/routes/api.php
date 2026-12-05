@@ -3,6 +3,8 @@
 use App\Http\Controllers\AdController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BuyerRequestController;
+use App\Http\Controllers\EngineerController;
 use App\Http\Controllers\ContentController;
 use App\Http\Controllers\StoreController;
 use App\Http\Middleware\AdminOnly;
@@ -22,6 +24,8 @@ Route::get('categories', [AdController::class, 'categories']);
 Route::get('ads', [AdController::class, 'index']);
 Route::get('ads/{ad}', [AdController::class, 'show']);
 Route::get('stores', [StoreController::class, 'index']);
+Route::get('buyer-requests', [BuyerRequestController::class, 'index']);
+Route::get('engineers', [EngineerController::class, 'index']);
 Route::get('stores/{store}', [StoreController::class, 'show']);
 
 Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
@@ -35,6 +39,14 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
     Route::get('my-store', [StoreController::class, 'mine']);
     Route::post('my-store', [StoreController::class, 'save']);
     Route::delete('my-store', [StoreController::class, 'destroy']);
+
+    Route::get('my-requests', [BuyerRequestController::class, 'mine']);
+    Route::post('buyer-requests', [BuyerRequestController::class, 'store']);
+    Route::post('buyer-requests/{buyerRequest}/close', [BuyerRequestController::class, 'close']);
+    Route::delete('buyer-requests/{buyerRequest}', [BuyerRequestController::class, 'destroy']);
+    Route::get('my-engineer', [EngineerController::class, 'mine']);
+    Route::post('my-engineer', [EngineerController::class, 'save']);
+    Route::delete('my-engineer', [EngineerController::class, 'destroy']);
 
     Route::get('my-ads', [AdController::class, 'mine']);
     Route::get('me/favorites', [AdController::class, 'favorites']);
@@ -52,6 +64,8 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
         Route::get('stores', [AdminController::class, 'stores']);
         Route::post('stores/{store}/{action}', [AdminController::class, 'storeAction'])->whereIn('action', ['approve', 'reject', 'verify', 'ban', 'contact', 'slots', 'banner']);
         Route::get('stores/{store}/id-card/{side}', [AdminController::class, 'idCard'])->whereIn('side', ['front', 'back']);
+        Route::get('engineers', [EngineerController::class, 'adminIndex']);
+        Route::post('engineers/{engineer}/{action}', [EngineerController::class, 'adminAction'])->whereIn('action', ['approve', 'reject', 'verify']);
         Route::get('users', [AdminController::class, 'users']);
         Route::post('users/{user}/{action}', [AdminController::class, 'userAction'])->whereIn('action', ['ban', 'unban', 'admin', 'referral']);
         Route::get('reports', [AdminController::class, 'reports']);
