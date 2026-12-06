@@ -200,6 +200,9 @@ class AdminController extends Controller
             'support_phone' => 'nullable|string|max:30',
             'support_whatsapp' => 'nullable|string|max:30',
             'max_ad_images' => 'nullable|integer|min:1|max:5',
+            'app_download_link' => 'nullable|url|max:255',
+            'banner_seconds' => 'nullable|integer|min:2|max:60',
+            'request_days' => 'nullable|integer|min:1|max:90',
             'privacy_policy' => 'nullable|string|max:20000',
         ]);
         foreach ($data as $key => $value) {

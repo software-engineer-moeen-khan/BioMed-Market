@@ -9,6 +9,8 @@ class BuyerRequestController extends Controller
 {
     public function index(Request $request)
     {
+        BuyerRequest::purgeExpired();
+
         return BuyerRequest::with('department:id,name')
             ->where('status', 'open')
             ->when($request->q, fn ($q, $v) => $q->where(fn ($w) => $w->where('title', 'like', "%$v%")->orWhere('details', 'like', "%$v%")))
@@ -19,6 +21,8 @@ class BuyerRequestController extends Controller
 
     public function mine(Request $request)
     {
+        BuyerRequest::purgeExpired();
+
         return $request->user()->buyerRequests()->with('department:id,name')->latest()->get();
     }
 

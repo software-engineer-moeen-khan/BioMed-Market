@@ -34,6 +34,7 @@ const P = {
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M3 3l18 18M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
   wrench: '<path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3-3 8-8-1.3-1.3a4 4 0 0 1-5-5L13 2.4A6 6 0 0 0 14.7 6.3zM3 21l6-6"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
@@ -45,7 +46,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
 const money = n => 'Rs ' + Number(n).toLocaleString('en-PK');
-const priceOf = a => a.call_for_price ? 'Call for Price' : money(a.price);
+const priceOf = a => a.call_for_price ? 'Contact for Price' : money(a.price);
 const MAX_PICS = 5;
 const ago = d => { const m = (Date.now() - new Date(d)) / 6e4; return m < 60 ? Math.max(1, m | 0) + 'm ago' : m < 1440 ? (m / 60 | 0) + 'h ago' : (m / 1440 | 0) + 'd ago'; };
 const opts = (o, sel) => (Array.isArray(o) ? o.map(v => Array.isArray(v) ? v : [v, v]) : Object.entries(o)).map(([v, t]) => `<option value="${esc(v)}" ${String(sel ?? '') === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('');
@@ -116,7 +117,7 @@ async function fd(form) {
   for (const el of form.elements) {
     if (!el.name || el.disabled) continue;
     if (el.type === 'checkbox') d.append(el.name, el.checked ? 1 : 0);
-    else if (el.multiple) d.append(el.name, [...el.selectedOptions].map(o => o.value).join(', '));
+    else if (el.type === 'select-multiple') d.append(el.name, [...el.selectedOptions].map(o => o.value).join(', '));
     else if (el.type === 'file') { for (const file of el.files) d.append(el.name, await shrink(file), 'photo.jpg'); }
     else d.append(el.name, el.value);
   }
@@ -138,7 +139,14 @@ function view(html) { $('#view').innerHTML = html; }
 
 function tabs(path) {
   const t = [['/', 'home', 'Home'], ['/stores', 'store', 'Stores'], ['/ad-form', 'plus', 'Sell'], ['/favorites', 'heart', 'Saved'], ['/account', 'user', 'Account']];
-  $('#tabs').innerHTML = t.map(([p, i, l]) => `<a href="#${p}" class="${p === '/ad-form' ? 'sell ' : ''}${path === p ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('');
+  $('#tabs').innerHTML = t.map(([p, i, l]) => `<a href="#${p}" ${p === '/' ? 'onclick="return goHome()"' : ''} class="${p === '/ad-form' ? 'sell ' : ''}${path === p ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('');
+}
+
+function goHome() {
+  Object.assign(F, { q: '', department_id: '', condition: '', city: '' });
+  if ((location.hash || '#/') !== '#/') return true;
+  route();
+  return false;
 }
 
 function need() {
@@ -199,6 +207,7 @@ function loadAds(page = 1) {
   return run(async () => {
     const r = await api('/ads?' + new URLSearchParams({ ...F, page }));
     if (turn !== loadAds.turn || !feed.isConnected) return;
+    if ($('#reqs')) $('#reqs').hidden = !!F.q;
     if (page === 1) feed.innerHTML = r.data.length ? '<div class="grid"></div>' : EMPTY(F.q ? `No products found for "${esc(F.q)}".<br>Post a buyer request and sellers will contact you.<a class="btn" href="#/request-form/${encodeURIComponent(F.q)}">${ic('plus')}Post a buyer request</a>` : 'No ads found.');
     if (!r.data.length) return;
     const more = $('.more', feed);
@@ -265,9 +274,10 @@ async function storeDetail(id) {
 const reqCard = (r, mine) => `<div class="item col"><div class="item in"><span class="av">${ic('list')}</span><div><b>${esc(r.title)}</b><small>${esc(r.buyer_type)} · ${ic('pin')}${esc(r.city)} · ${ago(r.created_at)}</small><small>${[r.condition && COND[r.condition], r.quantity && 'Qty ' + r.quantity, 'Budget: ' + (r.budget || 'ask buyer')].filter(Boolean).map(esc).join(' · ')}</small>${r.details ? `<small>${esc(r.details)}</small>` : ''}${mine ? `<small class="st ${r.status === 'open' ? 'approved' : 'archived'}">${r.status === 'open' ? 'Open' : 'Closed'}</small>` : ''}</div></div><div class="acts">${mine ? `<button class="mini" onclick="act('/buyer-requests/${r.id}/close')">${r.status === 'open' ? 'Close' : 'Reopen'}</button>` : `<a class="mini ok" href="https://wa.me/${waNum(r.whatsapp)}?text=${encodeURIComponent('Hi, I saw your request on BioMed Market: ' + r.title)}">WhatsApp buyer</a>`}${mine || (S.user && S.user.is_admin) ? `<button class="mini bad" onclick="act('/buyer-requests/${r.id}',null,'Request deleted','DELETE')">Delete</button>` : ''}</div></div>`;
 
 async function drawReqs() {
-  const box = $('#reqs'), r = await api('/buyer-requests?per_page=3').catch(() => null);
+  const box = $('#reqs'), r = await api('/buyer-requests?per_page=10').catch(() => null);
   if (!r || !box || !box.isConnected) return;
-  box.innerHTML = `<div class="sec"><h4>What buyers are looking for</h4><a href="#/requests">See all</a></div>${r.data.map(x => reqCard(x)).join('') || '<small class="pad">No requests yet.</small>'}<section class="pad" style="padding-top:8px"><a class="btn ghost" href="#/request-form">${ic('plus')}Post your equipment request</a></section>`;
+  box.hidden = !!F.q;
+  box.innerHTML = `<div class="sec"><h4>What buyers are looking for</h4><a href="#/requests">See all</a></div><div class="hs">${r.data.map(x => `<div class="rq"><b>${esc(x.title)}</b><small>${esc(x.buyer_type)} · ${ic('pin')}${esc(x.city)}</small><small>Budget: ${esc(x.budget || 'ask buyer')}</small><small>${ago(x.created_at)}</small><a class="mini ok" href="https://wa.me/${waNum(x.whatsapp)}?text=${encodeURIComponent('Hi, I saw your request on BioMed Market: ' + x.title)}">WhatsApp buyer</a></div>`).join('')}<a class="rq add" href="#/request-form">${ic('plus')}<b>Post your equipment request</b></a></div>`;
 }
 
 async function requests() {
@@ -329,6 +339,7 @@ async function myEngineer() {
     <div class="two"><label>City <i class="req">*</i><select name="city" required>${opts([['', 'Select city'], ...CITIES], e && e.city)}</select></label><label>Experience (years) <i class="req">*</i><input name="experience_years" type="number" min="0" max="60" value="${v('experience_years')}" required></label></div>
     <div class="two"><label>WhatsApp <i class="req">*</i><input name="whatsapp" value="${e ? v('whatsapp') : esc(S.user.phone || '')}" inputmode="tel" required></label><label>Phone<input name="phone" value="${v('phone')}" inputmode="tel"></label></div>
     <label>About you<textarea name="about" rows="3" maxlength="2000" placeholder="Brands you work on, training, company…">${v('about')}</textarea></label>
+    ${['front', 'back'].map(x => `<label class="up">${ic('camera')}<span>${e ? `ID card ${x} (replace)` : `ID card ${x} *`}</span><input type="file" name="id_card_${x}" accept="image/*" ${e ? '' : 'required'} onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'ID card ${x}'"></label>`).join('')}<small>Your ID card is only used for verification and is never shown publicly.</small>
     <label class="sw"><input type="checkbox" name="emergency" ${e && e.emergency ? 'checked' : ''}><span></span>Emergency service<small>Available for urgent breakdown calls</small></label>
     <button class="btn">${e ? 'Save changes' : 'Submit for review'}</button></form>${e ? `<button class="link danger" onclick="act('/my-engineer',null,'Profile deleted','DELETE')">Delete engineer profile</button>` : ''}</section>`);
 }
@@ -360,6 +371,7 @@ async function drawExtras() {
   if (!$('#banners')) return;
   BN.list = b;
   BN.i = 0;
+  BN.ms = (+(await settings().catch(() => ({}))).banner_seconds || 4) * 1000;
   if (b.length) slideBanner(0); else $('#banners').innerHTML = '';
   if (!h.length) return;
   let i = 0;
@@ -459,7 +471,7 @@ async function account() {
   if (!S.user) return authForm('login');
   const u = S.user, st = u.store;
   view(`<section class="pad profile"><span class="av big">${esc(u.name[0].toUpperCase())}</span><div><h3>${esc(u.name)}</h3><small>${esc(u.email)}</small><small>${esc(u.phone || '')}</small></div><button class="link" onclick="editProfile()">Edit</button></section>
-    ${u.referral_code ? `<section class="pad refer"><small>Your referral code</small><div class="code"><b>${esc(u.referral_code)}</b><button class="btn ghost" onclick="copyText('${esc(u.referral_code)}')">${ic('copy')}Copy</button><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent('Join BioMed Market with my referral code: ' + u.referral_code)}">${ic('chat')}Share</a></div><small>${u.referrals_count ? `${u.referrals_count} ${u.referrals_count === 1 ? 'person has' : 'people have'} joined with your code.` : 'Share it with friends. They enter it when they sign up.'}</small></section>` : ''}
+    ${u.referral_code ? `<section class="pad refer"><small>Your referral code</small><div class="code"><b>${esc(u.referral_code)}</b><button class="btn ghost" onclick="copyText('${esc(u.referral_code)}')">${ic('copy')}Copy</button><button class="btn wa" onclick="shareCode('${esc(u.referral_code)}')">${ic('share')}Share</button></div><small>${u.referrals_count ? `${u.referrals_count} ${u.referrals_count === 1 ? 'person has' : 'people have'} joined with your code.` : 'Share it with friends. They enter it when they sign up.'}</small></section>` : ''}
     ${menu('#/my-store', 'store', st ? 'My Store' : 'Start your own store', st ? `<small class="st ${st.status}">${st.status === 'pending' ? 'Under review' : st.status}</small>` : '<small>Register as a seller to post ads</small>')}
     ${menu('#/my-ads', 'box', 'My Ads')}${menu('#/my-requests', 'list', 'My buyer requests')}${menu('#/my-engineer', 'wrench', 'Engineer profile', '<small>Register as a service engineer</small>')}${menu('#/favorites', 'heart', 'Saved ads')}${menu('#/notifications', 'bell', 'Notifications')}
     ${u.is_admin ? menu('#/admin', 'shield', 'Admin Panel') : ''}
@@ -467,6 +479,14 @@ async function account() {
     <a class="item" onclick="logout()"><span class="av">${ic('out')}</span><div><b>Log out</b></div></a>
     <a class="item danger" onclick="deleteAccount()"><span class="av">${ic('trash')}</span><div><b>Delete account</b></div></a>
     <p class="ver">BioMed Market · Version 1.0</p>`);
+}
+
+async function shareCode(code) {
+  const link = (await settings().catch(() => ({}))).app_download_link;
+  const text = `Join BioMed Market, Pakistan's medical equipment marketplace. Use my referral code ${code} when you sign up.` + (link ? `\nDownload the app: ${link}` : '');
+  if (window.Android && Android.share) return Android.share(text);
+  if (navigator.share) return navigator.share({ text }).catch(() => {});
+  location.href = 'https://wa.me/?text=' + encodeURIComponent(text);
 }
 
 function copyText(t) {
@@ -530,6 +550,7 @@ const rep = (g, o = {}) => g === 'properties'
   : `<div class="rep" data-g="sections"><input data-k="title" placeholder="Section title (e.g. Key Features)" maxlength="150" value="${esc(o.title ?? '')}"><textarea data-k="body" placeholder="Details">${esc(o.body ?? '')}</textarea></div>`;
 
 async function adForm(id) {
+  PICK = [];
   bar(id ? 'Edit ad' : 'Post an ad', true);
   if (!need()) return;
   view(LOADING);
@@ -545,11 +566,12 @@ async function adForm(id) {
     <form>
       <h4 style="margin-top:0">Photos <i class="req">*</i></h4><small>Up to ${MAX_PICS} photos</small>
       <div class="pics" id="pics">${a.images.map(i => `<div><img src="${esc(i.url)}"><button type="button" onclick="delImage(${i.id},this)">×</button></div>`).join('')}</div>
-      <label class="up">${ic('camera')}<span>Add photos</span><input type="file" name="images[]" accept="image/*" multiple onchange="pickPics(this)"></label>
+      <div class="pics" id="newpics"></div>
+      <label class="up">${ic('camera')}<span>Add photos</span><input type="file" accept="image/*" multiple onchange="pickPics(this)"></label>
       <label>Title <i class="req">*</i><input name="title" value="${v('title')}" maxlength="200" required></label>
       <label>Department <i class="req">*</i><select name="department_id" required>${opts([['', 'Select department'], ...S.deps.map(d => [d.id, d.name])], a.department_id)}</select></label>
       <div class="two"><label>Product condition <i class="req">*</i><select name="condition" required>${opts([['', 'Select condition'], ...Object.entries(COND)], a.condition)}</select></label><label>Quantity <i class="req">*</i><input name="quantity" type="number" min="1" value="${a.quantity ?? 1}" required></label></div>
-      <label class="sw"><input type="checkbox" name="call_for_price" ${a.call_for_price ? 'checked' : ''} onchange="callForPrice(this)"><span></span>Call for Price<small>Turn on to hide the price. Buyers will contact you for it.</small></label>
+      <label class="sw"><input type="checkbox" name="call_for_price" ${a.call_for_price ? 'checked' : ''} onchange="callForPrice(this)"><span></span>Contact for Price<small>Turn on to hide the price. Buyers will contact you for it.</small></label>
       <label id="pricebox" ${a.call_for_price ? 'hidden' : ''}>Price per item (Rs) <i class="req">*</i><input name="price" type="number" min="0" step="0.01" value="${v('price')}" ${a.call_for_price ? 'disabled' : 'required'}></label>
       <div class="two"><label>Make<input name="make" value="${v('make')}" maxlength="100"></label><label>Model<input name="model" value="${v('model')}" maxlength="100"></label></div>
       <label>Manufacturing date<input name="manufactured_on" type="date" value="${v('manufactured_on')}"></label>
@@ -572,15 +594,25 @@ function callForPrice(c) {
   p.required = !c.checked;
 }
 
-const picCount = () => $('#pics').children.length;
+let PICK = [];
+const picCount = () => $('#pics').children.length + PICK.length;
 
 function pickPics(el) {
-  const room = MAX_PICS - picCount();
-  if (el.files.length > room) {
-    toast(room <= 0 ? `This ad already has ${MAX_PICS} photos. Remove one to add another.` : room === MAX_PICS ? `You can add up to ${MAX_PICS} photos.` : `You can add only ${room} more photo${room === 1 ? '' : 's'} (max ${MAX_PICS}).`, true);
-    el.value = '';
-  }
-  el.previousElementSibling.textContent = el.files.length ? el.files.length + ' photo(s) selected' : 'Add photos';
+  const room = MAX_PICS - picCount(), files = [...el.files];
+  el.value = '';
+  if (files.length > room) toast(room <= 0 ? `This ad already has ${MAX_PICS} photos. Remove one to add another.` : `You can add only ${room} more photo${room === 1 ? '' : 's'} (max ${MAX_PICS}).`, true);
+  PICK.push(...files.slice(0, Math.max(room, 0)).map(file => ({ file, url: URL.createObjectURL(file) })));
+  drawPick();
+}
+
+function drawPick() {
+  $('#newpics').innerHTML = PICK.map((p, i) => `<div><img src="${p.url}"><button type="button" onclick="dropPick(${i})">×</button></div>`).join('');
+}
+
+function dropPick(i) {
+  URL.revokeObjectURL(PICK[i].url);
+  PICK.splice(i, 1);
+  drawPick();
 }
 
 function addRep(g) { $('#' + g).insertAdjacentHTML('beforeend', rep(g)); }
@@ -588,7 +620,7 @@ function addRep(g) { $('#' + g).insertAdjacentHTML('beforeend', rep(g)); }
 const delImage = (id, el) => run(async () => { await api('/ad-images/' + id, { method: 'DELETE' }); el.parentNode.remove(); });
 
 function saveAd(btn, id, submit) {
-  const f = btn.form, n = {}, total = picCount() + f.querySelector('[type=file]').files.length;
+  const f = btn.form, n = {}, total = picCount();
   if (!total) return toast('Add at least one photo.', true);
   if (total > MAX_PICS) return toast(`You can add up to ${MAX_PICS} photos.`, true);
   if (!f.reportValidity()) return;
@@ -600,8 +632,10 @@ function saveAd(btn, id, submit) {
   });
   run(async () => {
     const d = await fd(f);
+    for (const p of PICK) d.append('images[]', await shrink(p.file), 'photo.jpg');
     d.append('submit', submit);
     await api('/ads' + (id ? '/' + id : ''), { body: d });
+    PICK = [];
     toast(submit ? 'Submitted for review' : 'Draft saved');
     if (id) history.back(); else location.hash = '/my-ads';
   }, btn);
@@ -643,7 +677,7 @@ async function adminList(kind) {
     html = seg('stores', { pending: 'To review', approved: 'Approved', rejected: 'Rejected', banned: 'Banned', '': 'All' }) + (l.map(s => `<div class="item col"><div class="item in">${avatar(s)}<div><b>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</b><small>${esc(s.owner_name)} · ${esc(s.city)}</small><small>${esc(s.whatsapp)} · ${esc(s.user ? s.user.email : '')}</small><small class="st ${s.status}">${s.status === 'pending' ? 'Under review' : s.status}${s.hide_contact ? ' · contact hidden' : ''}${s.is_banner ? ' · on home banner' : ''}</small></div></div><div class="acts">${btn('ID cards', `idCards(${s.id})`)}${s.status !== 'approved' ? btn('Approve', `act('/admin/stores/${s.id}/approve')`, 'ok') : btn(s.is_verified ? 'Remove verified' : 'Mark verified', `act('/admin/stores/${s.id}/verify')`) + btn('Ad slots: ' + s.ad_slots, set('Ad slots', `/admin/stores/${s.id}/slots`, 'slots', s.ad_slots)) + btn(s.is_banner ? 'Remove from banner' : 'Show on banner', `act('/admin/stores/${s.id}/banner')`) + btn(s.hide_contact ? 'Show contact' : 'Hide contact', `act('/admin/stores/${s.id}/contact')`) + btn('Ban', why('Ban store', `/admin/stores/${s.id}/ban`), 'bad')}${s.status === 'pending' ? btn('Reject', why('Reject store', `/admin/stores/${s.id}/reject`), 'bad') : ''}</div></div>`).join('') || EMPTY('Nothing here.'));
   } else if (kind === 'engineers') {
     const l = await api('/admin/engineers?status=' + AF.engineers);
-    html = seg('engineers', { pending: 'To review', approved: 'Approved', rejected: 'Rejected', '': 'All' }) + (l.map(e => `<div class="item col"><div class="item in">${avatar(e)}<div><b>${esc(e.name)} ${e.is_verified ? VERIFIED : ''}</b><small>${esc(e.speciality)} · ${esc(e.city)} · ${e.experience_years} yr</small><small>${esc(e.user ? e.user.email : '')} · ${esc(e.whatsapp)}</small>${e.services ? `<small>${esc(e.services)}</small>` : ''}<small class="st ${e.status}">${e.status}${e.rejection_reason ? ': ' + esc(e.rejection_reason) : ''}</small></div></div><div class="acts">${e.status !== 'approved' ? btn('Approve', `act('/admin/engineers/${e.id}/approve')`, 'ok') : ''}${e.status !== 'rejected' ? btn('Reject', why('Reject engineer', `/admin/engineers/${e.id}/reject`), 'bad') : ''}${btn(e.is_verified ? 'Remove verified' : 'Mark verified', `act('/admin/engineers/${e.id}/verify')`)}</div></div>`).join('') || EMPTY('Nothing here.'));
+    html = seg('engineers', { pending: 'To review', approved: 'Approved', rejected: 'Rejected', '': 'All' }) + (l.map(e => `<div class="item col"><div class="item in">${avatar(e)}<div><b>${esc(e.name)} ${e.is_verified ? VERIFIED : ''}</b><small>${esc(e.speciality)} · ${esc(e.city)} · ${e.experience_years} yr</small><small>${esc(e.user ? e.user.email : '')} · ${esc(e.whatsapp)}</small>${e.services ? `<small>${esc(e.services)}</small>` : ''}<small class="st ${e.status}">${e.status}${e.rejection_reason ? ': ' + esc(e.rejection_reason) : ''}</small></div></div><div class="acts">${e.status !== 'approved' ? btn('Approve', `act('/admin/engineers/${e.id}/approve')`, 'ok') : ''}${e.status !== 'rejected' ? btn('Reject', why('Reject engineer', `/admin/engineers/${e.id}/reject`), 'bad') : ''}${btn(e.is_verified ? 'Remove verified' : 'Mark verified', `act('/admin/engineers/${e.id}/verify')`)}${btn('ID card', `idCards(${e.id},'engineers')`)}</div></div>`).join('') || EMPTY('Nothing here.'));
   } else if (kind === 'users') {
     const l = (await api('/admin/users?q=' + encodeURIComponent(AF.q))).data;
     html = `<div class="search" style="margin-bottom:12px">${ic('search')}<input placeholder="Search by name, email or phone" value="${esc(AF.q)}" oninput="if(!this.value.trim()&&AF.q){AF.q='';route()}" onkeydown="if(event.key==='Enter'){AF.q=this.value.trim();route()}"></div>` + (l.map(u => `<div class="item col"><div class="item in"><span class="av">${esc(u.name[0].toUpperCase())}</span><div><b>${esc(u.name)}${u.is_admin ? ' · Admin' : ''}</b><small>${esc(u.email)}</small><small class="st ${u.banned_at ? 'banned' : 'approved'}">${u.banned_at ? 'Banned' : 'Active'} · ${u.ads_count} ads${u.referral_code ? ` · code ${esc(u.referral_code)} (${u.referrals_count} referred)` : ''}</small></div></div><div class="acts">${u.banned_at ? btn('Unban', `act('/admin/users/${u.id}/unban')`) : u.is_admin ? '' : btn('Ban', why('Ban user', `/admin/users/${u.id}/ban`), 'bad')}${btn(u.is_admin ? 'Remove admin' : 'Make admin', `act('/admin/users/${u.id}/admin')`)}${btn('Referral code', set('Referral code', `/admin/users/${u.id}/referral`, 'code', u.referral_code))}</div></div>`).join('') || EMPTY('No users found.'));
@@ -662,6 +696,9 @@ async function adminList(kind) {
       <label>Support phone<input name="support_phone" value="${v('support_phone')}" inputmode="tel"></label>
       <label>WhatsApp number<input name="support_whatsapp" value="${v('support_whatsapp')}" inputmode="tel"></label>
       <label>Max photos per ad (1-5)<input name="max_ad_images" type="number" min="1" max="5" value="${v('max_ad_images') || 5}"></label>
+      <label>App download link<small>Added to the message when users share their referral code</small><input name="app_download_link" type="url" value="${v('app_download_link')}" placeholder="https://…"></label>
+      <label>Home banner slide time (seconds)<input name="banner_seconds" type="number" min="2" max="60" value="${v('banner_seconds') || 4}"></label>
+      <label>Buyer requests stay for<small>After this time a request is deleted automatically</small><select name="request_days">${opts([[1, '1 day'], [2, '2 days'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '1 month']], s.request_days || 7)}</select></label>
       <label>Privacy policy<textarea name="privacy_policy" rows="8">${v('privacy_policy')}</textarea></label>
       <button class="btn">Save settings</button></form></section>`;
   } else {
@@ -696,7 +733,7 @@ function drawBanner() {
 function slideBanner(step) {
   BN.i = (BN.i + step + BN.list.length) % BN.list.length;
   clearInterval(BN.timer);
-  if (BN.list.length > 1) BN.timer = setInterval(() => slideBanner(1), 4000);
+  if (BN.list.length > 1) BN.timer = setInterval(() => slideBanner(1), BN.ms || 4000);
   drawBanner();
 }
 
@@ -705,10 +742,10 @@ function swipeBanner(e) {
   if (Math.abs(d) > 40) slideBanner(d < 0 ? 1 : -1);
 }
 
-function idCards(id) {
+function idCards(id, kind = 'stores') {
   sheet('<h3>ID card</h3>' + LOADING);
   run(async () => {
-    const urls = await Promise.all(['front', 'back'].map(async side => URL.createObjectURL(await api(`/admin/stores/${id}/id-card/${side}`, { blob: true }))));
+    const urls = await Promise.all(['front', 'back'].map(async side => URL.createObjectURL(await api(`/admin/${kind}/${id}/id-card/${side}`, { blob: true }))));
     sheet('<h3>ID card</h3>' + urls.map(u => `<img class="idc" src="${u}">`).join(''));
   });
 }

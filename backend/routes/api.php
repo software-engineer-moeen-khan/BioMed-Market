@@ -65,6 +65,7 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
         Route::post('stores/{store}/{action}', [AdminController::class, 'storeAction'])->whereIn('action', ['approve', 'reject', 'verify', 'ban', 'contact', 'slots', 'banner']);
         Route::get('stores/{store}/id-card/{side}', [AdminController::class, 'idCard'])->whereIn('side', ['front', 'back']);
         Route::get('engineers', [EngineerController::class, 'adminIndex']);
+        Route::get('engineers/{engineer}/id-card/{side}', [EngineerController::class, 'idCard'])->whereIn('side', ['front', 'back']);
         Route::post('engineers/{engineer}/{action}', [EngineerController::class, 'adminAction'])->whereIn('action', ['approve', 'reject', 'verify']);
         Route::get('users', [AdminController::class, 'users']);
         Route::post('users/{user}/{action}', [AdminController::class, 'userAction'])->whereIn('action', ['ban', 'unban', 'admin', 'referral']);

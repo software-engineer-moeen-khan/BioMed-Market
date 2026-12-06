@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -57,6 +58,15 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void share(String text) {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, text);
+                runOnUiThread(() -> startActivity(Intent.createChooser(send, "Share via")));
+            }
+        }, "Android");
         if (state == null) web.loadUrl("file:///android_asset/www/index.html");
         else web.restoreState(state);
     }

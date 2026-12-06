@@ -10,6 +10,8 @@ class Engineer extends Model
 
     protected $casts = ['emergency' => 'boolean', 'is_verified' => 'boolean'];
 
+    protected $hidden = ['id_card_front', 'id_card_back'];
+
     public function user()
     {
         return $this->belongsTo(User::class);

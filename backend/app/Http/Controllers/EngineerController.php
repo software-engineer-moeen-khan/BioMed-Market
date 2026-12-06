@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Engineer;
 use App\Models\Notification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class EngineerController extends Controller
 {
@@ -26,7 +27,11 @@ class EngineerController extends Controller
 
     public function save(Request $request)
     {
+        $engineer = $request->user()->engineer;
+        $card = ($engineer?->id_card_front && $engineer?->id_card_back ? 'nullable' : 'required').'|image|max:5120';
         $data = $request->validate([
+            'id_card_front' => $card,
+            'id_card_back' => $card,
             'name' => 'required|string|max:150',
             'speciality' => 'required|string|max:100',
             'services' => 'nullable|string|max:255',
@@ -38,7 +43,13 @@ class EngineerController extends Controller
             'emergency' => 'nullable|boolean',
         ]);
         $data['emergency'] = $request->boolean('emergency');
-        $engineer = $request->user()->engineer;
+        foreach (['id_card_front', 'id_card_back'] as $field) {
+            if ($request->hasFile($field)) {
+                $data[$field] = $request->file($field)->store('id-cards', 'local');
+            } else {
+                unset($data[$field]);
+            }
+        }
         if (! $engineer) {
             return $request->user()->engineer()->create($data);
         }
@@ -55,6 +66,14 @@ class EngineerController extends Controller
         $request->user()->engineer()->delete();
 
         return ['ok' => true];
+    }
+
+    public function idCard(Engineer $engineer, string $side)
+    {
+        $path = $side === 'front' ? $engineer->id_card_front : $engineer->id_card_back;
+        abort_unless($path, 404);
+
+        return Storage::disk('local')->response($path);
     }
 
     public function adminIndex(Request $request)
