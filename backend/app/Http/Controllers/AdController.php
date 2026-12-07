@@ -50,6 +50,9 @@ class AdController extends Controller
         abort_unless($ad->status === 'published' || ($user && ($user->is_admin || $user->id === $ad->user_id)), 404);
 
         $ad = $this->listQuery()->with(['properties', 'sections', 'store'])->findOrFail($ad->id);
+        if (! $ad->store->is_verified || $ad->store->status !== 'approved') {
+            $ad->store->makeHidden(['whatsapp']);
+        }
         if ($ad->store->hide_contact) {
             $ad->store->makeHidden(['whatsapp', 'email']);
         }

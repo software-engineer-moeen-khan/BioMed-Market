@@ -37,7 +37,7 @@ class AuthController extends Controller
 
     public function me(Request $request)
     {
-        return $request->user()->load('store')->loadCount('referrals');
+        return $request->user()->load('store')->loadCount(['referrals', 'notifications as unread_count' => fn ($q) => $q->whereNull('read_at')]);
     }
 
     public function update(Request $request)

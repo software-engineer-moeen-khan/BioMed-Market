@@ -15,6 +15,7 @@ class EngineerController extends Controller
             ->when($request->city, fn ($q, $v) => $q->where('city', $v))
             ->when($request->speciality, fn ($q, $v) => $q->where('speciality', $v))
             ->when($request->boolean('emergency'), fn ($q) => $q->where('emergency', true))
+            ->when($request->boolean('verified'), fn ($q) => $q->where('is_verified', true))
             ->when($request->q, fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'like', "%$v%")->orWhere('speciality', 'like', "%$v%")->orWhere('services', 'like', "%$v%")))
             ->orderByDesc('is_verified')->orderByDesc('experience_years')
             ->get();

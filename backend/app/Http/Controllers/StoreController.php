@@ -30,6 +30,10 @@ class StoreController extends Controller
     {
         abort_unless($store->status === 'approved', 404);
 
+        if (! $store->is_verified || $store->status !== 'approved') {
+            $store->makeHidden(['whatsapp']);
+        }
+
         return $store->hide_contact ? $store->makeHidden(['whatsapp', 'email']) : $store;
     }
 

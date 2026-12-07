@@ -2,7 +2,7 @@ const API = window.API_BASE;
 const S = { token: localStorage.getItem('token'), user: null, deps: [] };
 const F = { q: '', department_id: '', condition: '', city: '' };
 const AF = { ads: 'review', stores: 'pending', engineers: 'pending', q: '' };
-const EF = { city: '', speciality: '', emergency: '' };
+const EF = { city: '', speciality: '', emergency: '', verified: '' };
 const MACHINES = ['Ultrasound', 'X-ray & Radiology', 'CT & MRI', 'Patient Monitoring', 'ICU & Ventilators', 'Laboratory', 'Dental', 'Cardiology (ECG, Echo)', 'Operation Theatre', 'General Biomedical'];
 const SERVICES = ['Repair', 'Installation', 'Maintenance (AMC)', 'Calibration', 'Inspection', 'Training'];
 const BUYER_TYPES = ['Hospital', 'Clinic', 'Laboratory', 'Dealer', 'Other'];
@@ -133,7 +133,8 @@ function send(e, path, msg, after) {
 }
 
 function bar(heading, back) {
-  $('#top').innerHTML = heading ? `${back ? `<button class="ib" onclick="history.back()">${ic('back')}</button>` : ''}<h1>${esc(heading)}</h1>` : `${BRAND}<a class="ib" href="#/notifications">${ic('bell')}</a>`;
+  $('#top').innerHTML = heading ? `${back ? `<button class="ib" onclick="history.back()">${ic('back')}</button>` : ''}<h1>${esc(heading)}</h1>` : `${BRAND}<a class="ib bell" id="bell" href="#/notifications">${ic('bell')}</a>`;
+  if (!heading) refreshBell();
 }
 
 function view(html) { $('#view').innerHTML = html; }
@@ -141,6 +142,15 @@ function view(html) { $('#view').innerHTML = html; }
 function tabs(path) {
   const t = [['/', 'home', 'Home'], ['/stores', 'store', 'Stores'], ['/ad-form', 'plus', 'Sell'], ['/favorites', 'heart', 'Saved'], ['/account', 'user', 'Account']];
   $('#tabs').innerHTML = t.map(([p, i, l]) => `<a href="#${p}" ${p === '/' ? 'onclick="return goHome()"' : ''} class="${p === '/ad-form' ? 'sell ' : ''}${path === p ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('');
+}
+
+async function refreshBell() {
+  if (S.token && Date.now() - (refreshBell.at || 0) > 30000) {
+    refreshBell.at = Date.now();
+    try { S.user = await api('/me'); } catch (e) {}
+  }
+  const b = $('#bell'), n = S.user ? S.user.unread_count : 0;
+  if (b) b.innerHTML = ic('bell') + (n ? `<i class="badge">${n > 99 ? '99+' : n}</i>` : '');
 }
 
 function goHome() {
@@ -170,13 +180,14 @@ function logout(silent) {
 }
 
 const pic = a => a.images && a.images[0] ? a.images[0].url : '';
-const card = a => `<a class="card" href="#/ad/${a.id}"><div class="ph">${pic(a) ? `<img src="${esc(pic(a))}" loading="lazy">` : ic('camera')}<span class="tag">${a.is_offer ? 'Offer' : COND[a.condition]}</span></div><div class="cb"><b>${priceOf(a)}</b><p>${esc(a.title)}</p><small>${ic('pin')}${esc(a.store ? a.store.city : '')}</small></div></a>`;
+const card = a => `<a class="card" href="#/ad/${a.id}"><div class="ph">${pic(a) ? `<img src="${esc(pic(a))}" loading="lazy">` : ic('camera')}<span class="tag">${a.is_offer ? 'Offer' : COND[a.condition]}</span></div><div class="cb"><b>${priceOf(a)}</b><p>${esc(a.title)}</p><small class="sn">${ic('store')}${esc(a.store ? a.store.name : '')}</small><small>${ic('pin')}${esc(a.store ? a.store.city : '')}</small></div></a>`;
 const grid = (list, none) => list.length ? `<div class="grid">${list.map(card).join('')}</div>` : EMPTY(none);
 const thumb = a => pic(a) ? `<img class="av sq" src="${esc(pic(a))}">` : `<span class="av sq">${ic('camera')}</span>`;
 const avatar = s => s.logo_url ? `<img class="av" src="${esc(s.logo_url)}">` : `<span class="av">${esc((s.name || '?')[0].toUpperCase())}</span>`;
 const menu = (href, icon, label, extra = '') => `<a class="item" href="${href}"><span class="av">${ic(icon)}</span><div><b>${label}</b>${extra}</div>${ic('chev')}</a>`;
 const reach = (phone, wa, email, text) => phone || wa || email ? `<div class="cta">${phone ? `<a class="btn ghost" href="tel:${esc(phone)}">${ic('phone')}Call</a>` : ''}${wa ? `<a class="btn wa" href="https://wa.me/${waNum(wa)}${text ? '?text=' + encodeURIComponent(text) : ''}">${ic('chat')}WhatsApp</a>` : ''}${email ? `<a class="btn ghost" href="mailto:${esc(email)}">${ic('mail')}Email</a>` : ''}</div>` : '<small>Contact details are not available.</small>';
-const contact = (s, text) => reach(s.whatsapp, s.whatsapp, s.email, text);
+const contact = (s, text) => s.status && s.status !== 'approved' ? '<div class="note pending"><b>Store is under review</b><br>You can contact this store once admin approves it.</div>'
+  : s.is_verified ? reach(s.whatsapp, s.whatsapp, s.email, text) : reach(null, null, s.email, text) + '<small>Call and WhatsApp are available for verified stores only.</small>';
 
 async function home() {
   bar();
@@ -314,7 +325,7 @@ async function engineers() {
   bar('Engineers', true);
   view(`<section class="pad" style="padding-bottom:0"><small>Biomedical engineers for repair, installation, maintenance and calibration.</small><a class="btn ghost" style="margin:10px 0" href="#/my-engineer">${ic('wrench')}Register as an engineer</a>
     <div class="filters" style="padding:0"><select onchange="EF.city=this.value;drawEngineers()">${opts([['', 'All cities'], ...CITIES], EF.city)}</select><select onchange="EF.speciality=this.value;drawEngineers()">${opts([['', 'All machines'], ...MACHINES], EF.speciality)}</select></div>
-    <label class="sw" style="margin-top:8px"><input type="checkbox" ${EF.emergency ? 'checked' : ''} onchange="EF.emergency=this.checked?1:'';drawEngineers()"><span></span>Emergency service only</label></section><div id="list">${LOADING}</div>`);
+    <label class="sw" style="margin-top:8px"><input type="checkbox" ${EF.emergency ? 'checked' : ''} onchange="EF.emergency=this.checked?1:'';drawEngineers()"><span></span>Emergency service only</label><label class="sw"><input type="checkbox" ${EF.verified ? 'checked' : ''} onchange="EF.verified=this.checked?1:'';drawEngineers()"><span></span>Verified engineers only</label></section><div id="list">${LOADING}</div>`);
   drawEngineers();
 }
 
@@ -435,7 +446,7 @@ async function notifications() {
   view(LOADING);
   const l = await api('/notifications');
   view(l.length ? l.map(n => `<a class="item ${n.read_at ? '' : 'unread'}" ${n.ad_id ? `href="#/ad/${n.ad_id}"` : ''}><span class="av">${ic('bell')}</span><div><b>${esc(n.title)}</b><small>${esc(n.body)}</small><small>${ago(n.created_at)}</small></div></a>`).join('') : EMPTY('No notifications yet.'));
-  api('/notifications/read-all', { method: 'POST' }).catch(() => {});
+  api('/notifications/read-all', { method: 'POST' }).then(() => { if (S.user) S.user.unread_count = 0; }).catch(() => {});
 }
 
 function authForm(mode) {
