@@ -10,6 +10,12 @@ class Ad extends Model
 
     protected $casts = ['is_offer' => 'boolean', 'call_for_price' => 'boolean', 'price' => 'float', 'manufactured_on' => 'date:Y-m-d', 'published_at' => 'datetime'];
 
+    /** Published ads of approved stores: what buyers can see. */
+    public function scopeLive($q)
+    {
+        return $q->where('status', 'published')->whereHas('store', fn ($s) => $s->where('status', 'approved'));
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

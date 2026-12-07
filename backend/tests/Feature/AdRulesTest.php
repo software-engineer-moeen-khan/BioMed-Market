@@ -92,4 +92,19 @@ class AdRulesTest extends TestCase
         $this->actingAs($this->seller)->post('/api/ads/'.$ad->json('id'), $this->adData([], 1), ['Accept' => 'application/json'])
             ->assertStatus(422)->assertJsonPath('message', 'You can add up to 5 photos per ad.');
     }
+
+    public function test_ads_hide_while_their_store_is_under_review(): void
+    {
+        $id = $this->actingAs($this->seller)->post('/api/ads', $this->adData(), ['Accept' => 'application/json'])->json('id');
+        \App\Models\Ad::whereKey($id)->update(['status' => 'published']);
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/ads')->assertJsonCount(1, 'data');
+
+        $this->seller->store->update(['status' => 'pending']);
+        $this->getJson('/api/ads')->assertJsonCount(0, 'data');
+        $this->getJson("/api/ads/$id")->assertNotFound();
+
+        $this->seller->store->update(['status' => 'approved']);
+        $this->getJson('/api/ads')->assertJsonCount(1, 'data');
+    }
 }

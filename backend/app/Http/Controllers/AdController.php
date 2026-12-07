@@ -25,7 +25,7 @@ class AdController extends Controller
 
     public function index(Request $request)
     {
-        return $this->listQuery()->where('status', 'published')
+        return $this->listQuery()->live()
             ->when($request->q, fn ($q, $v) => $q->where(fn ($w) => $w->where('title', 'like', "%$v%")->orWhere('description', 'like', "%$v%")->orWhere('make', 'like', "%$v%")))
             ->when($request->department_id, fn ($q, $v) => $q->where('department_id', $v))
             ->when($request->condition, fn ($q, $v) => $q->where('condition', $v))
@@ -39,7 +39,7 @@ class AdController extends Controller
 
     public function categories(Request $request)
     {
-        $filter = fn ($q) => $q->where('status', 'published')->where('condition', $request->input('condition', 'new'));
+        $filter = fn ($q) => $q->live()->where('condition', $request->input('condition', 'new'));
 
         return Department::where('is_archived', false)->whereHas('ads', $filter)->withCount(['ads' => $filter])->orderBy('sort_order')->get();
     }
@@ -47,7 +47,7 @@ class AdController extends Controller
     public function show(Ad $ad)
     {
         $user = auth('sanctum')->user();
-        abort_unless($ad->status === 'published' || ($user && ($user->is_admin || $user->id === $ad->user_id)), 404);
+        abort_unless(Ad::live()->whereKey($ad->id)->exists() || ($user && ($user->is_admin || $user->id === $ad->user_id)), 404);
 
         $ad = $this->listQuery()->with(['properties', 'sections', 'store'])->findOrFail($ad->id);
         if (! $ad->store->is_verified || $ad->store->status !== 'approved') {
@@ -67,7 +67,7 @@ class AdController extends Controller
 
     public function favorites(Request $request)
     {
-        return $this->listQuery()->where('status', 'published')
+        return $this->listQuery()->live()
             ->whereHas('favoritedBy', fn ($q) => $q->where('users.id', $request->user()->id))
             ->latest()
             ->get();
