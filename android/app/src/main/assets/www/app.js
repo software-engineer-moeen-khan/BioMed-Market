@@ -285,7 +285,11 @@ async function storeDetail(id) {
 
 const reqCard = (r, mine) => `<div class="item col"><div class="item in"><span class="av">${ic('list')}</span><div><b>${esc(r.title)}</b><small>${esc(r.buyer_type)} · ${ic('pin')}${esc(r.city)} · ${ago(r.created_at)}</small><small>${[r.condition && COND[r.condition], r.quantity && 'Qty ' + r.quantity, 'Budget: ' + (r.budget || 'ask buyer')].filter(Boolean).map(esc).join(' · ')}</small>${r.details ? `<small>${esc(r.details)}</small>` : ''}${mine ? `<small class="st ${r.status === 'open' ? 'approved' : 'archived'}">${r.status === 'open' ? 'Open' : 'Closed'}</small>` : ''}</div></div><div class="acts">${mine ? `<button class="mini" onclick="act('/buyer-requests/${r.id}/close')">${r.status === 'open' ? 'Close' : 'Reopen'}</button>` : `<a class="mini ok" href="https://wa.me/${waNum(r.whatsapp)}?text=${encodeURIComponent('Hi, I saw your request on BioMed Market: ' + r.title)}">WhatsApp buyer</a>`}${mine || (S.user && S.user.is_admin) ? `<button class="mini bad" onclick="act('/buyer-requests/${r.id}',null,'Request deleted','DELETE')">Delete</button>` : ''}</div></div>`;
 
+const isSeller = () => !!(S.user && (S.user.is_admin || (S.user.store && S.user.store.status === 'approved')));
+const POST_REQ = `<section class="pad" style="padding-bottom:0"><a class="btn ghost" href="#/request-form">${ic('plus')}Post your equipment request</a></section>`;
+
 async function drawReqs() {
+  if (!isSeller()) { if ($('#reqs')) $('#reqs').innerHTML = POST_REQ; return; }
   const box = $('#reqs'), r = await api('/buyer-requests?per_page=10').catch(() => null);
   if (!r || !box || !box.isConnected) return;
   box.hidden = !!F.q;
@@ -294,6 +298,7 @@ async function drawReqs() {
 
 async function requests() {
   bar('Buyer Requests', true);
+  if (!isSeller()) return view(EMPTY(`Buyer requests are visible to sellers with an approved store.<a class="btn" href="#/request-form">${ic('plus')}Post a buyer request</a><a class="btn ghost" href="#/my-store">Start your own store</a>`));
   view(LOADING);
   const r = await api('/buyer-requests');
   view(`<section class="pad"><small>Equipment buyers need right now. Contact them on WhatsApp.</small><a class="btn" style="margin-top:10px" href="#/request-form">${ic('plus')}Post a buyer request</a></section>${r.data.map(x => reqCard(x)).join('') || EMPTY('No open requests yet.')}`);

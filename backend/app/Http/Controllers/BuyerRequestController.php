@@ -9,6 +9,8 @@ class BuyerRequestController extends Controller
 {
     public function index(Request $request)
     {
+        $user = auth('sanctum')->user();
+        abort_unless($user && ($user->is_admin || $user->store?->status === 'approved'), 403, 'Buyer requests are visible to approved sellers only.');
         BuyerRequest::purgeExpired();
 
         return BuyerRequest::with('department:id,name')

@@ -21,17 +21,20 @@ class BuyerRequestsAndEngineersTest extends TestCase
         $id = $this->actingAs($buyer)->postJson('/api/buyer-requests', [
             'title' => 'Need CT scanner', 'city' => 'Lahore', 'buyer_type' => 'Hospital', 'whatsapp' => '03001234567', 'budget' => 'Ask buyer',
         ])->assertCreated()->json('id');
-        $this->getJson('/api/buyer-requests?q=CT')->assertJsonPath('data.0.title', 'Need CT scanner');
+        $this->actingAs($buyer)->getJson('/api/buyer-requests')->assertForbidden();
+        $seller = User::create(['name' => 'Seller', 'email' => 'seller@example.test', 'password' => 'secret123']);
+        $seller->store()->create(['name' => 'Shop', 'owner_name' => 'S', 'city' => 'Lahore', 'address' => 'X', 'whatsapp' => '03001234567', 'id_card_front' => 'a', 'id_card_back' => 'b', 'status' => 'approved']);
+        $this->actingAs($seller)->getJson('/api/buyer-requests?q=CT')->assertJsonPath('data.0.title', 'Need CT scanner');
 
         $other = User::create(['name' => 'Other', 'email' => 'other@example.test', 'password' => 'secret123']);
         $this->actingAs($other)->postJson("/api/buyer-requests/$id/close")->assertForbidden();
         $this->actingAs($buyer)->postJson("/api/buyer-requests/$id/close")->assertJsonPath('status', 'closed');
-        $this->getJson('/api/buyer-requests')->assertJsonCount(0, 'data');
+        $this->actingAs($seller)->getJson('/api/buyer-requests')->assertJsonCount(0, 'data');
 
         $this->actingAs($buyer)->postJson("/api/buyer-requests/$id/close");
         Setting::create(['key' => 'request_days', 'value' => '2']);
         $this->travel(3)->days();
-        $this->getJson('/api/buyer-requests')->assertJsonCount(0, 'data');
+        $this->actingAs($seller)->getJson('/api/buyer-requests')->assertJsonCount(0, 'data');
         $this->assertDatabaseMissing('buyer_requests', ['id' => $id]);
     }
 
