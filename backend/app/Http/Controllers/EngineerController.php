@@ -53,10 +53,12 @@ class EngineerController extends Controller
         if (! $engineer) {
             return $request->user()->engineer()->create($data);
         }
-        if ($engineer->status === 'rejected') {
-            $data += ['status' => 'pending', 'rejection_reason' => null];
+        // Every change goes back to admin review, even for an approved profile.
+        $engineer->fill($data);
+        if ($engineer->isDirty()) {
+            $engineer->fill(['status' => 'pending', 'rejection_reason' => null]);
         }
-        $engineer->update($data);
+        $engineer->save();
 
         return $engineer;
     }

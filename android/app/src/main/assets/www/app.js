@@ -34,6 +34,7 @@ const P = {
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M3 3l18 18M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+  up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
   wrench: '<path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3-3 8-8-1.3-1.3a4 4 0 0 1-5-5L13 2.4A6 6 0 0 0 14.7 6.3zM3 21l6-6"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
@@ -51,7 +52,7 @@ const MAX_PICS = 5;
 const ago = d => { const m = (Date.now() - new Date(d)) / 6e4; return m < 60 ? Math.max(1, m | 0) + 'm ago' : m < 1440 ? (m / 60 | 0) + 'h ago' : (m / 1440 | 0) + 'd ago'; };
 const opts = (o, sel) => (Array.isArray(o) ? o.map(v => Array.isArray(v) ? v : [v, v]) : Object.entries(o)).map(([v, t]) => `<option value="${esc(v)}" ${String(sel ?? '') === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('');
 const waNum = n => { n = String(n || '').replace(/\D/g, ''); return n.startsWith('0') ? '92' + n.slice(1) : n; };
-const BRAND = `<div class="brand"><i>${ic('cross')}</i><span>BioMed <b>Market</b></span></div>`;
+const BRAND = `<div class="brand"><img class="logo" src="logo.png" alt=""><span>BioMed <b>Market</b></span></div>`;
 const VERIFIED = `<i class="vf">${ic('check')}</i>`;
 const EMPTY = t => `<div class="empty">${t}</div>`;
 const LOADING = '<div class="load"></div>';
@@ -331,7 +332,7 @@ async function myEngineer() {
   const note = !e ? '<div class="note">Register as a service engineer. After admin approval, buyers can find and contact you.</div>'
     : e.status === 'pending' ? '<div class="note pending"><b>Under review</b><br>Your profile is being reviewed.</div>'
     : e.status === 'rejected' ? `<div class="note rejected"><b>Profile rejected</b><br>Reason: ${esc(e.rejection_reason || 'Not given')}<br>Update it and save to resubmit.</div>`
-    : `<div class="note approved"><b>Profile approved${e.is_verified ? ' · Verified' : ''}</b><br>Buyers can see you in the Engineers section.</div>`;
+    : `<div class="note approved"><b>Profile approved${e.is_verified ? ' · Verified' : ''}</b><br>Buyers can see you in the Engineers section. Any change you save goes to admin for approval again.</div>`;
   view(`<section class="pad">${note}<form onsubmit="return send(event,'/my-engineer','Profile saved',route)">
     <label>Full name <i class="req">*</i><input name="name" value="${e ? v('name') : esc(S.user.name)}" maxlength="150" required></label>
     <label>Main speciality <i class="req">*</i><select name="speciality" required>${opts([['', 'Select machine type'], ...MACHINES], e && e.speciality)}</select></label>
@@ -521,7 +522,7 @@ async function myStore() {
   const note = !s ? '<div class="note">Create a store to start selling. Your ID card is only used for verification and is never shown publicly.</div>'
     : s.status === 'pending' ? '<div class="note pending"><b>Under review</b><br>Your store is being reviewed. You will be notified once it is processed.</div>'
     : s.status === 'rejected' ? `<div class="note rejected"><b>Registration rejected</b><br>Reason: ${esc(s.rejection_reason || 'Not given')}</div>`
-    : `<div class="note approved"><b>Store approved${s.is_verified ? ' · Verified' : ''}</b><br><a href="#/store/${s.id}">View public store page</a></div>`;
+    : `<div class="note approved"><b>Store approved${s.is_verified ? ' · Verified' : ''}</b><br>Any change you save goes to admin for approval again.<br><a href="#/store/${s.id}">View public store page</a></div>`;
   const up = (name, label, req) => `<label class="up">${ic('camera')}<span>${label}</span><input type="file" name="${name}" accept="image/*" ${req && !s ? 'required' : ''} onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'${label}'"></label>`;
   view(`<section class="pad">${note}<form onsubmit="return send(event,'/my-store','Store saved',()=>act.after())">
       <label>Store name<input name="name" value="${v('name')}" required></label>
@@ -772,5 +773,7 @@ async function route() {
   location.hash = '/';
 }
 
+document.body.insertAdjacentHTML('beforeend', `<button id="totop" aria-label="Scroll to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">${ic('up')}</button>`);
+window.addEventListener('scroll', () => $('#totop').classList.toggle('show', window.scrollY > 600), { passive: true });
 window.addEventListener('hashchange', route);
 loadMe().then(route);

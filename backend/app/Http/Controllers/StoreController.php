@@ -62,10 +62,12 @@ class StoreController extends Controller
             }
         }
         if ($store) {
-            if ($store->status === 'rejected') {
-                $data += ['status' => 'pending', 'rejection_reason' => null];
+            // Every change goes back to admin review, even for an approved store.
+            $store->fill($data);
+            if ($store->isDirty() && in_array($store->status, ['approved', 'rejected'])) {
+                $store->fill(['status' => 'pending', 'rejection_reason' => null]);
             }
-            $store->update($data);
+            $store->save();
         } else {
             $store = $request->user()->store()->create($data);
         }

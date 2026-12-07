@@ -54,5 +54,10 @@ class BuyerRequestsAndEngineersTest extends TestCase
         $this->getJson('/api/engineers?city=Karachi&emergency=1')->assertJsonPath('0.name', 'Eng')->assertJsonMissingPath('0.id_card_front');
         $this->actingAs($admin)->get("/api/admin/engineers/$id/id-card/front")->assertOk();
         $this->assertDatabaseHas('notifications', ['user_id' => $user->id]);
+
+        $this->actingAs($user->fresh())->postJson('/api/my-engineer', [
+            'name' => 'Eng', 'speciality' => 'CT & MRI', 'city' => 'Lahore', 'experience_years' => 5, 'whatsapp' => '03001234567', 'emergency' => '1',
+        ])->assertJsonPath('status', 'pending');
+        $this->getJson('/api/engineers')->assertJsonCount(0);
     }
 }
