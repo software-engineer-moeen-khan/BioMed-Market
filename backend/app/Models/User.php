@@ -61,6 +61,21 @@ class User extends Authenticatable
         return $this->hasMany(BuyerRequest::class);
     }
 
+    public function userPackages()
+    {
+        return $this->hasMany(UserPackage::class);
+    }
+
+    public function currentPackage()
+    {
+        return $this->hasOne(UserPackage::class)->ofMany(['ends_on' => 'max'], fn ($q) => $q->where('starts_on', '<=', today())->where('ends_on', '>=', today()));
+    }
+
+    public function referrer()
+    {
+        return $this->belongsTo(User::class, 'referred_by_id');
+    }
+
     public function referrals()
     {
         return $this->hasMany(User::class, 'referred_by_id');

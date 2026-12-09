@@ -24,6 +24,11 @@ class AdminController extends Controller
             'ads' => Ad::where('status', 'published')->count(),
             'pending_ads' => Ad::where('status', 'review')->count(),
             'open_reports' => AdReport::where('status', 'open')->count(),
+            'engineers' => \App\Models\Engineer::where('status', 'approved')->count(),
+            'open_requests' => \App\Models\BuyerRequest::where('status', 'open')->count(),
+            'referred_users' => User::whereNotNull('referred_by_id')->count(),
+            'active_packages' => \App\Models\UserPackage::where('ends_on', '>=', today())->count(),
+            'new_users_week' => User::where('created_at', '>=', now()->subWeek())->count(),
         ];
     }
 
@@ -118,7 +123,7 @@ class AdminController extends Controller
 
     public function users(Request $request)
     {
-        return User::withCount(['ads', 'referrals'])
+        return User::withCount(['ads', 'referrals'])->with('currentPackage')
             ->when($request->q, fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'like', "%$v%")->orWhere('email', 'like', "%$v%")->orWhere('phone', 'like', "%$v%")))
             ->latest()
             ->paginate(50);

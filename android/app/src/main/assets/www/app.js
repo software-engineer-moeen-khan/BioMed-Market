@@ -488,11 +488,11 @@ async function account() {
   if (!S.user) return authForm('login');
   const u = S.user, st = u.store;
   view(`<section class="pad profile"><span class="av big">${esc(u.name[0].toUpperCase())}</span><div><h3>${esc(u.name)}</h3><small>${esc(u.email)}</small><small>${esc(u.phone || '')}</small></div><button class="link" onclick="editProfile()">Edit</button></section>
-    ${u.referral_code ? `<section class="pad refer"><small>Your referral code</small><div class="code"><b>${esc(u.referral_code)}</b><button class="btn ghost" onclick="copyText('${esc(u.referral_code)}')">${ic('copy')}Copy</button><button class="btn wa" onclick="shareCode('${esc(u.referral_code)}')">${ic('share')}Share</button></div><small>${u.referrals_count ? `${u.referrals_count} ${u.referrals_count === 1 ? 'person has' : 'people have'} joined with your code.` : 'Share it with friends. They enter it when they sign up.'}</small></section>` : ''}
+    ${u.referral_code ? `<section class="pad refer"><small>Your referral code</small><div class="code"><b>${esc(u.referral_code)}</b><button class="btn ghost" onclick="copyText('${esc(u.referral_code)}')">${ic('copy')}Copy</button><button class="btn wa" onclick="shareCode('${esc(u.referral_code)}')">${ic('share')}Share</button></div><small>${u.referrals_count ? `<a style="color:var(--b);font-weight:600" onclick="myReferrals()">${u.referrals_count} ${u.referrals_count === 1 ? 'person has' : 'people have'} joined with your code · See list</a>` : 'Share it with friends. They enter it when they sign up.'}</small></section>` : ''}
     ${menu('#/my-store', 'store', st ? 'My Store' : 'Start your own store', st ? `<small class="st ${st.status}">${st.status === 'pending' ? 'Under review' : st.status}</small>` : '<small>Register as a seller to post ads</small>')}
     ${menu('#/my-ads', 'box', 'My Ads')}${menu('#/my-requests', 'list', 'My buyer requests')}${menu('#/my-engineer', 'wrench', 'Engineer profile', '<small>Register as a service engineer</small>')}${menu('#/favorites', 'heart', 'Saved ads')}${menu('#/notifications', 'bell', 'Notifications')}
     ${u.is_admin ? menu('#/admin', 'shield', 'Admin Panel') : ''}
-    ${menu('#/packages', 'tag', 'Packages')}${menu('#/help', 'help', 'Help & Support')}${menu('#/privacy', 'shield', 'Privacy Policy')}
+    ${menu('#/packages', 'tag', 'Packages', u.current_package ? `<small class="st approved">${esc(u.current_package.package_name)} · until ${u.current_package.ends_on}</small>` : '')}${menu('#/help', 'help', 'Help & Support')}${menu('#/privacy', 'shield', 'Privacy Policy')}
     <a class="item" onclick="logout()"><span class="av">${ic('out')}</span><div><b>Log out</b></div></a>
     <a class="item danger" onclick="deleteAccount()"><span class="av">${ic('trash')}</span><div><b>Delete account</b></div></a>
     <p class="ver">BioMed Market · Version 1.0</p>`);
@@ -672,13 +672,13 @@ async function admin() {
   if (!need()) return;
   view(LOADING);
   const s = await api('/admin/stats'), tile = (n, l, to) => `<a class="tile" href="#/admin/${to}"><b>${n}</b><span>${l}</span></a>`;
-  view(`<div class="tiles">${tile(s.pending_ads, 'Ads to review', 'ads')}${tile(s.pending_stores, 'Stores to review', 'stores')}${tile(s.pending_engineers, 'Engineers to review', 'engineers')}${tile(s.open_reports, 'Open complaints', 'reports')}${tile(s.ads, 'Published ads', 'ads')}${tile(s.stores, 'Approved stores', 'stores')}${tile(s.users, 'Users', 'users')}</div>`
-    + menu('#/admin/ads', 'box', 'Ads', '<small>Review, offers, priority, ban</small>') + menu('#/admin/stores', 'store', 'Stores', '<small>Review, verify, ad slots, banner, ban</small>') + menu('#/admin/engineers', 'wrench', 'Engineers', '<small>Review, verify</small>') + menu('#/admin/users', 'user', 'Users', '<small>Ban, admins, referral codes</small>') + menu('#/admin/reports', 'flag', 'Complaints')
+  view(`<div class="tiles">${tile(s.pending_ads, 'Ads to review', 'ads')}${tile(s.pending_stores, 'Stores to review', 'stores')}${tile(s.pending_engineers, 'Engineers to review', 'engineers')}${tile(s.open_reports, 'Open complaints', 'reports')}${tile(s.ads, 'Published ads', 'ads')}${tile(s.stores, 'Approved stores', 'stores')}${tile(s.users, 'Users', 'users')}${tile(s.new_users_week, 'New users (7 days)', 'users')}${tile(s.engineers, 'Approved engineers', 'engineers')}${tile(s.open_requests, 'Open buyer requests', 'export')}${tile(s.referred_users, 'Referred users', 'referrals')}${tile(s.active_packages, 'Active packages', 'subscriptions')}</div>`
+    + menu('#/admin/ads', 'box', 'Ads', '<small>Review, offers, priority, ban</small>') + menu('#/admin/stores', 'store', 'Stores', '<small>Review, verify, ad slots, banner, ban</small>') + menu('#/admin/engineers', 'wrench', 'Engineers', '<small>Review, verify</small>') + menu('#/admin/users', 'user', 'Users', '<small>Ban, admins, referral codes</small>') + menu('#/admin/reports', 'flag', 'Complaints') + menu('#/admin/subscriptions', 'tag', 'Package subscriptions', '<small>Who has which package, expiry, renewals</small>') + menu('#/admin/referrals', 'share', 'Referrals', '<small>Top referrers and who they invited</small>') + menu('#/admin/export', 'list', 'Export data', '<small>Download CSV for Excel</small>')
     + menu('#/admin/departments', 'grid', 'Departments', '<small>Add, rename, reorder, archive</small>') + menu('#/admin/hospitals', 'cross', 'Verified hospitals') + menu('#/admin/packages', 'tag', 'Packages') + menu('#/admin/headlines', 'bell', 'Home headlines') + menu('#/admin/announcements', 'chat', 'Announcements') + menu('#/admin/faqs', 'help', 'FAQs') + menu('#/admin/settings', 'shield', 'Settings', '<small>Support contacts, photo limit, privacy policy</small>'));
 }
 
 async function adminList(kind) {
-  bar({ ads: 'Ads', stores: 'Stores', engineers: 'Engineers', users: 'Users', reports: 'Complaints', departments: 'Departments', hospitals: 'Verified hospitals', packages: 'Packages', faqs: 'FAQs', headlines: 'Home headlines', announcements: 'Announcements', settings: 'Settings' }[kind], true);
+  bar({ ads: 'Ads', stores: 'Stores', engineers: 'Engineers', users: 'Users', reports: 'Complaints', departments: 'Departments', hospitals: 'Verified hospitals', packages: 'Packages', faqs: 'FAQs', headlines: 'Home headlines', announcements: 'Announcements', settings: 'Settings', subscriptions: 'Package subscriptions', referrals: 'Referrals', export: 'Export data' }[kind], true);
   if (!need()) return;
   view(LOADING);
   const seg = (k, o) => `<div class="chips" style="padding-bottom:12px">${Object.entries(o).map(([v, t]) => `<button class="chip ${AF[k] === v ? 'on' : ''}" onclick="AF.${k}='${v}';route()">${t}</button>`).join('')}</div>`;
@@ -695,9 +695,18 @@ async function adminList(kind) {
   } else if (kind === 'engineers') {
     const l = await api('/admin/engineers?status=' + AF.engineers);
     html = seg('engineers', { pending: 'To review', approved: 'Approved', rejected: 'Rejected', '': 'All' }) + (l.map(e => `<div class="item col"><div class="item in">${avatar(e)}<div><b>${esc(e.name)} ${e.is_verified ? VERIFIED : ''}</b><small>${esc(e.speciality)} · ${esc(e.city)} · ${e.experience_years} yr</small><small>${esc(e.user ? e.user.email : '')} · ${esc(e.whatsapp)}</small>${e.services ? `<small>${esc(e.services)}</small>` : ''}<small class="st ${e.status}">${e.status}${e.rejection_reason ? ': ' + esc(e.rejection_reason) : ''}</small></div></div><div class="acts">${e.status !== 'approved' ? btn('Approve', `act('/admin/engineers/${e.id}/approve')`, 'ok') : ''}${e.status !== 'rejected' ? btn('Reject', why('Reject engineer', `/admin/engineers/${e.id}/reject`), 'bad') : ''}${btn(e.is_verified ? 'Remove verified' : 'Mark verified', `act('/admin/engineers/${e.id}/verify')`)}${btn('ID card', `idCards(${e.id},'engineers')`)}</div></div>`).join('') || EMPTY('Nothing here.'));
+  } else if (kind === 'subscriptions') {
+    AF.subs = AF.subs || 'active';
+    const l = await api('/admin/user-packages?status=' + AF.subs);
+    html = seg('subs', { active: 'Active', expiring: 'Expiring in 7 days', expired: 'Expired', '': 'All' }) + `<section class="pad" style="padding-top:0"><small>Give a package from Users > Package. Renewals start after the current one ends.</small></section>` + (l.map(p => `<div class="item col"><div class="item in"><span class="av">${ic('tag')}</span><div><b>${esc(p.user ? p.user.name : 'Deleted user')}</b><small>${esc(p.user ? p.user.email : '')}</small><small>${esc(p.package_name)} · ${p.starts_on} to ${p.ends_on}${p.amount ? ' · ' + esc(p.amount) : ''}</small>${p.note ? `<small>${esc(p.note)}</small>` : ''}<small class="st ${p.is_active ? 'approved' : 'rejected'}">${p.is_active ? 'Active' : 'Expired'}</small></div></div><div class="acts">${btn('Delete', `act('/admin/user-packages/${p.id}',null,'Deleted','DELETE')`, 'bad')}</div></div>`).join('') || EMPTY('Nothing here.'));
+  } else if (kind === 'referrals') {
+    const l = await api('/admin/referrals');
+    html = l.map((u, i) => `<details class="item col"><summary class="item in"><span class="av">${i + 1}</span><div><b>${esc(u.name)}</b><small>${esc(u.email)} · code ${esc(u.referral_code || '-')}</small><small class="st approved">${u.referrals_count} joined · ${u.referred_sellers_count} became sellers</small></div></summary>${u.referrals.map(r => `<small class="pad" style="padding:4px 14px">${esc(r.name)} · ${esc(r.email)} · ${ago(r.created_at)}</small>`).join('')}</details>`).join('') || EMPTY('No referrals yet.');
+  } else if (kind === 'export') {
+    html = `<section class="pad"><small>Downloads a CSV file that opens in Excel or Google Sheets.</small>${[['users', 'Users'], ['stores', 'Stores'], ['ads', 'Ads'], ['engineers', 'Engineers'], ['requests', 'Buyer requests'], ['referrals', 'Referrals'], ['packages', 'Package subscriptions']].map(([k, l]) => `<button class="btn ghost" style="margin-top:10px" onclick="exportCsv('${k}',this)">${ic('list')}Export ${l}</button>`).join('')}</section>`;
   } else if (kind === 'users') {
     const l = (await api('/admin/users?q=' + encodeURIComponent(AF.q))).data;
-    html = `<div class="search" style="margin-bottom:12px">${ic('search')}<input placeholder="Search by name, email or phone" value="${esc(AF.q)}" oninput="if(!this.value.trim()&&AF.q){AF.q='';route()}" onkeydown="if(event.key==='Enter'){AF.q=this.value.trim();route()}"></div>` + (l.map(u => `<div class="item col"><div class="item in"><span class="av">${esc(u.name[0].toUpperCase())}</span><div><b>${esc(u.name)}${u.is_admin ? ' · Admin' : ''}</b><small>${esc(u.email)}</small><small class="st ${u.banned_at ? 'banned' : 'approved'}">${u.banned_at ? 'Banned' : 'Active'} · ${u.ads_count} ads${u.referral_code ? ` · code ${esc(u.referral_code)} (${u.referrals_count} referred)` : ''}</small></div></div><div class="acts">${u.banned_at ? btn('Unban', `act('/admin/users/${u.id}/unban')`) : u.is_admin ? '' : btn('Ban', why('Ban user', `/admin/users/${u.id}/ban`), 'bad')}${btn(u.is_admin ? 'Remove admin' : 'Make admin', `act('/admin/users/${u.id}/admin')`)}${btn('Referral code', set('Referral code', `/admin/users/${u.id}/referral`, 'code', u.referral_code))}</div></div>`).join('') || EMPTY('No users found.'));
+    html = `<div class="search" style="margin-bottom:12px">${ic('search')}<input placeholder="Search by name, email or phone" value="${esc(AF.q)}" oninput="if(!this.value.trim()&&AF.q){AF.q='';route()}" onkeydown="if(event.key==='Enter'){AF.q=this.value.trim();route()}"></div>` + (l.map(u => `<div class="item col"><div class="item in"><span class="av">${esc(u.name[0].toUpperCase())}</span><div><b>${esc(u.name)}${u.is_admin ? ' · Admin' : ''}</b><small>${esc(u.email)}</small><small class="st ${u.banned_at ? 'banned' : 'approved'}">${u.banned_at ? 'Banned' : 'Active'} · ${u.ads_count} ads${u.referral_code ? ` · code ${esc(u.referral_code)} (${u.referrals_count} referred)` : ''}</small>${u.current_package ? `<small class="st approved">${esc(u.current_package.package_name)} until ${u.current_package.ends_on}</small>` : ''}</div></div><div class="acts">${u.banned_at ? btn('Unban', `act('/admin/users/${u.id}/unban')`) : u.is_admin ? '' : btn('Ban', why('Ban user', `/admin/users/${u.id}/ban`), 'bad')}${btn(u.is_admin ? 'Remove admin' : 'Make admin', `act('/admin/users/${u.id}/admin')`)}${btn('Referral code', set('Referral code', `/admin/users/${u.id}/referral`, 'code', u.referral_code))}${btn('Package', `pkgForm(${u.id},'${js(u.name)}')`)}</div></div>`).join('') || EMPTY('No users found.'));
   } else if (kind === 'reports') {
     const l = await api('/admin/reports');
     html = l.map(r => `<div class="item col"><a class="item in" href="#/ad/${r.ad_id}"><span class="av">${ic('flag')}</span><div><b>${REASONS[r.reason]}</b><small>${esc(r.description || '')}</small><small>Ad: ${esc(r.ad ? r.ad.title : '')} · by ${esc(r.user ? r.user.name : '')}</small><small class="st ${r.status === 'open' ? 'review' : 'approved'}">${r.status}</small></div>${ic('chev')}</a>${r.status === 'open' ? `<div class="acts">${btn('Mark resolved', `act('/admin/reports/${r.id}/resolve')`, 'ok')}${btn('Ban ad', why('Ban ad', `/admin/ads/${r.ad_id}/ban`), 'bad')}</div>` : ''}</div>`).join('') || EMPTY('No complaints.');
@@ -759,6 +768,20 @@ function swipeBanner(e) {
   if (Math.abs(d) > 40) slideBanner(d < 0 ? 1 : -1);
 }
 
+function exportCsv(type, b) {
+  run(async () => { location.href = (await api('/admin/export/' + type, { method: 'POST' })).url; }, b);
+}
+
+async function pkgForm(id, name) {
+  const l = await api('/packages');
+  sheet(`<h3>Give package to ${esc(name)}</h3><form onsubmit="return send(event,'/admin/users/${id}/package','Package added',route)"><label>Package<select name="package_id" required>${opts([['', 'Select package'], ...l.map(p => [p.id, p.name + ' · ' + p.price])])}</select></label><label>Duration<select name="months">${opts([[1, '1 month'], [3, '3 months'], [6, '6 months'], [12, '1 year'], [24, '2 years']], 12)}</select></label><label>Amount paid<input name="amount" maxlength="60" placeholder="e.g. PKR 30,000"></label><label>Note<input name="note" maxlength="255" placeholder="Payment ref, discount…"></label><button class="btn">Add package</button></form>`);
+}
+
+async function myReferrals() {
+  const l = await api('/me/referrals');
+  sheet(`<h3>People who joined with your code</h3>${l.map(r => `<div class="item"><span class="av">${esc(r.name[0].toUpperCase())}</span><div><b>${esc(r.name)}</b><small>Joined ${ago(r.created_at)}</small></div></div>`).join('') || '<p class="txt">No one has joined with your code yet.</p>'}`);
+}
+
 function idCards(id, kind = 'stores') {
   sheet('<h3>ID card</h3>' + LOADING);
   run(async () => {
@@ -772,7 +795,7 @@ const routes = [
   [/^\/favorites$/, favorites], [/^\/notifications$/, notifications], [/^\/account$/, account],
   [/^\/my-store$/, myStore], [/^\/my-ads$/, myAds], [/^\/ad-form(?:\/(\d+))?$/, adForm],
   [/^\/hospitals$/, hospitals], [/^\/engineers$/, engineers], [/^\/my-engineer$/, myEngineer], [/^\/requests$/, requests], [/^\/my-requests$/, myRequests], [/^\/request-form(?:\/(.+))?$/, requestForm], [/^\/categories$/, () => categories()], [/^\/offers$/, offers], [/^\/packages$/, packages], [/^\/help$/, help], [/^\/privacy$/, privacy],
-  [/^\/admin$/, admin], [/^\/admin\/(ads|stores|engineers|users|reports|departments|hospitals|packages|faqs|headlines|announcements|settings)$/, adminList],
+  [/^\/admin$/, admin], [/^\/admin\/(ads|stores|engineers|subscriptions|referrals|export|users|reports|departments|hospitals|packages|faqs|headlines|announcements|settings)$/, adminList],
 ];
 
 async function route() {

@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BuyerRequestController;
 use App\Http\Controllers\EngineerController;
+use App\Http\Controllers\InsightsController;
 use App\Http\Controllers\ContentController;
 use App\Http\Controllers\StoreController;
 use App\Http\Middleware\AdminOnly;
@@ -14,6 +15,7 @@ use App\Models\Setting;
 use App\Models\Store;
 use Illuminate\Support\Facades\Route;
 
+Route::get('export/{type}', [InsightsController::class, 'export'])->name('export')->middleware('signed')->whereIn('type', InsightsController::EXPORTS);
 Route::post('register', [AuthController::class, 'register']);
 Route::post('login', [AuthController::class, 'login']);
 Route::get('departments', fn () => Department::orderBy('sort_order')->orderBy('name')->get());
@@ -40,6 +42,7 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
     Route::post('my-store', [StoreController::class, 'save']);
     Route::delete('my-store', [StoreController::class, 'destroy']);
 
+    Route::get('me/referrals', [InsightsController::class, 'myReferrals']);
     Route::get('my-requests', [BuyerRequestController::class, 'mine']);
     Route::post('buyer-requests', [BuyerRequestController::class, 'store']);
     Route::post('buyer-requests/{buyerRequest}/close', [BuyerRequestController::class, 'close']);
@@ -68,6 +71,11 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
         Route::get('engineers/{engineer}/id-card/{side}', [EngineerController::class, 'idCard'])->whereIn('side', ['front', 'back']);
         Route::post('engineers/{engineer}/{action}', [EngineerController::class, 'adminAction'])->whereIn('action', ['approve', 'reject', 'verify']);
         Route::get('users', [AdminController::class, 'users']);
+        Route::post('users/{user}/package', [InsightsController::class, 'assignPackage']);
+        Route::get('user-packages', [InsightsController::class, 'packages']);
+        Route::delete('user-packages/{userPackage}', [InsightsController::class, 'cancelPackage']);
+        Route::get('referrals', [InsightsController::class, 'referrals']);
+        Route::post('export/{type}', [InsightsController::class, 'exportLink'])->whereIn('type', InsightsController::EXPORTS);
         Route::post('users/{user}/{action}', [AdminController::class, 'userAction'])->whereIn('action', ['ban', 'unban', 'admin', 'referral']);
         Route::get('reports', [AdminController::class, 'reports']);
         Route::post('reports/{report}/resolve', [AdminController::class, 'resolveReport']);
