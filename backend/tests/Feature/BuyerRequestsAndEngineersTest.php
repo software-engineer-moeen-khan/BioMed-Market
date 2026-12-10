@@ -48,18 +48,20 @@ class BuyerRequestsAndEngineersTest extends TestCase
         $this->actingAs($user)->postJson('/api/my-engineer', ['name' => 'Eng'])->assertJsonValidationErrors(['id_card_front', 'id_card_back']);
         $id = $this->actingAs($user)->postJson('/api/my-engineer', [
             'id_card_front' => UploadedFile::fake()->image('front.jpg'), 'id_card_back' => UploadedFile::fake()->image('back.jpg'),
-            'name' => 'Eng', 'speciality' => 'CT & MRI', 'city' => 'Karachi', 'experience_years' => 5, 'whatsapp' => '03001234567', 'emergency' => '1',
+            'name' => 'Eng', 'speciality' => 'CT & MRI', 'city' => 'Karachi', 'experience_years' => 5, 'whatsapp' => '03001234567', 'email' => 'eng@example.test', 'emergency' => '1',
         ])->assertCreated()->assertJsonPath('emergency', true)->json('id');
         $this->getJson('/api/engineers')->assertJsonCount(0);
 
         $this->actingAs($user)->postJson("/api/admin/engineers/$id/approve")->assertForbidden();
         $this->actingAs($admin)->postJson("/api/admin/engineers/$id/approve")->assertOk();
-        $this->getJson('/api/engineers?city=Karachi&emergency=1')->assertJsonPath('0.name', 'Eng')->assertJsonMissingPath('0.id_card_front');
+        $this->getJson('/api/engineers?city=Karachi&emergency=1')->assertJsonPath('0.name', 'Eng')->assertJsonPath('0.email', 'eng@example.test')->assertJsonMissingPath('0.id_card_front')->assertJsonMissingPath('0.whatsapp');
+        $this->actingAs($admin)->postJson("/api/admin/engineers/$id/verify")->assertOk();
+        $this->getJson('/api/engineers')->assertJsonPath('0.whatsapp', '03001234567');
         $this->actingAs($admin)->get("/api/admin/engineers/$id/id-card/front")->assertOk();
         $this->assertDatabaseHas('notifications', ['user_id' => $user->id]);
 
         $this->actingAs($user->fresh())->postJson('/api/my-engineer', [
-            'name' => 'Eng', 'speciality' => 'CT & MRI', 'city' => 'Lahore', 'experience_years' => 5, 'whatsapp' => '03001234567', 'emergency' => '1',
+            'name' => 'Eng', 'speciality' => 'CT & MRI', 'city' => 'Lahore', 'experience_years' => 5, 'whatsapp' => '03001234567', 'email' => 'eng@example.test', 'emergency' => '1',
         ])->assertJsonPath('status', 'pending');
         $this->getJson('/api/engineers')->assertJsonCount(0);
     }

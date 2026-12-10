@@ -18,7 +18,9 @@ class EngineerController extends Controller
             ->when($request->boolean('verified'), fn ($q) => $q->where('is_verified', true))
             ->when($request->q, fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'like', "%$v%")->orWhere('speciality', 'like', "%$v%")->orWhere('services', 'like', "%$v%")))
             ->orderByDesc('is_verified')->orderByDesc('experience_years')
-            ->get();
+            ->get()
+            // Only verified engineers can be called or messaged; the rest are reached by email.
+            ->each(fn ($e) => $e->is_verified || $e->makeHidden(['phone', 'whatsapp']));
     }
 
     public function mine(Request $request)
@@ -40,6 +42,7 @@ class EngineerController extends Controller
             'experience_years' => 'required|integer|min:0|max:60',
             'whatsapp' => 'required|string|max:30',
             'phone' => 'nullable|string|max:30',
+            'email' => 'required|email|max:150',
             'about' => 'nullable|string|max:2000',
             'emergency' => 'nullable|boolean',
         ]);
