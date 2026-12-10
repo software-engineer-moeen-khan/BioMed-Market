@@ -180,7 +180,7 @@ function logout(silent) {
 }
 
 const pic = a => a.images && a.images[0] ? a.images[0].url : '';
-const card = a => `<a class="card" href="#/ad/${a.id}"><div class="ph">${pic(a) ? `<img src="${esc(pic(a))}" loading="lazy">` : ic('camera')}<span class="tag">${a.is_offer ? 'Offer' : COND[a.condition]}</span><button class="fav cf ${a.is_favorite ? 'on' : ''}" aria-label="Save ad" onclick="event.preventDefault();event.stopPropagation();fav(${a.id},this)">${ic('heart')}</button></div><div class="cb"><b>${priceOf(a)}</b><p>${esc(a.title)}</p><small class="sn">${ic('store')}${esc(a.store ? a.store.name : '')}</small><small>${ic('pin')}${esc(a.store ? a.store.city : '')}</small></div></a>`;
+const card = a => `<a class="card" href="#/ad/${a.id}"><div class="ph">${pic(a) ? `<img src="${esc(pic(a))}" loading="lazy">` : ic('camera')}<span class="tag">${a.is_offer ? 'Offer' : COND[a.condition]}</span><button class="fav cf ${a.is_favorite ? 'on' : ''}" aria-label="Save ad" onclick="event.preventDefault();event.stopPropagation();fav(${a.id},this)">${ic('heart')}</button></div><div class="cb"><b>${priceOf(a)}</b><p>${esc(a.title)}</p><small class="sn">${ic('store')}<span>${esc(a.store ? a.store.name : '')}</span>${a.store && a.store.is_verified ? VERIFIED : ''}</small><small>${ic('pin')}${esc(a.store ? a.store.city : '')}</small></div></a>`;
 const grid = (list, none) => list.length ? `<div class="grid">${list.map(card).join('')}</div>` : EMPTY(none);
 const thumb = a => pic(a) ? `<img class="av sq" src="${esc(pic(a))}">` : `<span class="av sq">${ic('camera')}</span>`;
 const avatar = s => s.logo_url ? `<img class="av" src="${esc(s.logo_url)}">` : `<span class="av">${esc((s.name || '?')[0].toUpperCase())}</span>`;

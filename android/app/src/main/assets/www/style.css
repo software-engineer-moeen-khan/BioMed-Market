@@ -187,3 +187,4 @@ select[multiple]{min-height:44px}
 .cf svg{width:18px;height:18px}
 .cf.on{color:#e11d48}
 details.item summary{list-style:none;cursor:pointer}
+.card .sn{display:flex;align-items:center;gap:3px;min-width:0}.card .sn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card .sn .vf{width:13px;height:13px}.card .sn .vf svg{width:8px;height:8px}
