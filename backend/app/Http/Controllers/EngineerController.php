@@ -13,7 +13,7 @@ class EngineerController extends Controller
     {
         return Engineer::where('status', 'approved')
             ->when($request->city, fn ($q, $v) => $q->where('city', $v))
-            ->when($request->speciality, fn ($q, $v) => $q->where('speciality', $v))
+            ->when($request->speciality, fn ($q, $v) => $v === 'Others' ? $q->whereNotIn('speciality', Engineer::SPECIALITIES) : $q->where('speciality', $v))
             ->when($request->boolean('emergency'), fn ($q) => $q->where('emergency', true))
             ->when($request->boolean('verified'), fn ($q) => $q->where('is_verified', true))
             ->when($request->q, fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'like', "%$v%")->orWhere('speciality', 'like', "%$v%")->orWhere('services', 'like', "%$v%")))
@@ -35,8 +35,10 @@ class EngineerController extends Controller
         $data = $request->validate([
             'id_card_front' => $card,
             'id_card_back' => $card,
+            'qualification_doc' => ($engineer?->qualification_doc ? 'nullable' : 'required').'|image|max:5120',
             'name' => 'required|string|max:150',
             'speciality' => 'required|string|max:100',
+            'speciality_other' => 'nullable|required_if:speciality,Others|string|max:100',
             'services' => 'nullable|string|max:255',
             'city' => 'required|string|max:100',
             'experience_years' => 'required|integer|min:0|max:60',
@@ -47,7 +49,11 @@ class EngineerController extends Controller
             'emergency' => 'nullable|boolean',
         ]);
         $data['emergency'] = $request->boolean('emergency');
-        foreach (['id_card_front', 'id_card_back'] as $field) {
+        if ($data['speciality'] === 'Others') {
+            $data['speciality'] = trim($data['speciality_other']);
+        }
+        unset($data['speciality_other']);
+        foreach (['id_card_front', 'id_card_back', 'qualification_doc'] as $field) {
             if ($request->hasFile($field)) {
                 $data[$field] = $request->file($field)->store('id-cards', 'local');
             } else {
@@ -76,7 +82,7 @@ class EngineerController extends Controller
 
     public function idCard(Engineer $engineer, string $side)
     {
-        $path = $side === 'front' ? $engineer->id_card_front : $engineer->id_card_back;
+        $path = $engineer->{Engineer::DOCS[$side]};
         abort_unless($path, 404);
 
         return Storage::disk('local')->response($path);

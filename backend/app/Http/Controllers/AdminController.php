@@ -118,7 +118,10 @@ class AdminController extends Controller
 
     public function idCard(Store $store, string $side)
     {
-        return Storage::disk('local')->response($side === 'front' ? $store->id_card_front : $store->id_card_back);
+        $path = ['front' => $store->id_card_front, 'back' => $store->id_card_back, 'business' => $store->business_card][$side];
+        abort_unless($path, 404);
+
+        return Storage::disk('local')->response($path);
     }
 
     public function users(Request $request)

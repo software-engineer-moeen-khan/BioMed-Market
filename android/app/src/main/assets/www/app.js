@@ -4,7 +4,7 @@ const F = { q: '', department_id: '', condition: '', city: '' };
 const AF = { ads: 'review', stores: 'pending', engineers: 'pending', q: '' };
 const EF = { city: '', speciality: '', emergency: '', verified: '' };
 const MACHINES = ['Ultrasound', 'X-ray & Radiology', 'CT & MRI', 'Patient Monitoring', 'ICU & Ventilators', 'Laboratory', 'Dental', 'Cardiology (ECG, Echo)', 'Operation Theatre', 'General Biomedical'];
-const SERVICES = ['Repair', 'Installation', 'Maintenance (AMC)', 'Calibration', 'Inspection', 'Training'];
+const SERVICES = ['Repair', 'Installation', 'Maintenance (PPM)', 'Calibration', 'Inspection', 'Training'];
 const BUYER_TYPES = ['Hospital', 'Clinic', 'Laboratory', 'Dealer', 'Other'];
 const CITIES = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala', 'Hyderabad', 'Bahawalpur', 'Sargodha', 'Abbottabad', 'Other'];
 const COND = { new: 'New', used: 'Used', refurbished: 'Refurbished', disposables: 'Disposables', pharma: 'Pharma' };
@@ -234,7 +234,8 @@ async function adDetail(id) {
   view(LOADING);
   const a = await api('/ads/' + id), s = a.store || {}, mine = S.user && S.user.id === a.user_id;
   const rows = [['Condition', COND[a.condition]], ['Department', a.department && a.department.name], ['Make', a.make], ['Model', a.model], ['Manufactured', a.manufactured_on], ['Quantity', a.quantity], ...a.properties.map(p => [p.label, p.value])].filter(r => r[1]);
-  view(`<div class="gallery">${a.images.length ? a.images.map(i => `<img src="${esc(i.url)}" onclick="zoom(this.src)">`).join('') : `<div class="noimg">${ic('camera')}</div>`}</div>
+  const n = a.images.length, arrow = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  view(`<div class="gal"><div class="gallery" id="gal" onscroll="galSync()">${n ? a.images.map(i => `<img src="${esc(i.url)}" onclick="zoom(this.src)">`).join('') : `<div class="noimg">${ic('camera')}</div>`}</div>${n > 1 ? `<button class="gnav prev" aria-label="Previous photo" onclick="galGo(-1)">${arrow('m15 6-6 6 6 6')}</button><button class="gnav next" aria-label="Next photo" onclick="galGo(1)">${arrow('m9 6 6 6-6 6')}</button><span class="gcount" id="gcount">1 / ${n}</span>` : ''}</div>${n > 1 ? `<div class="thumbs">${a.images.map((i, k) => `<img src="${esc(i.url)}" class="${k ? '' : 'on'}" onclick="galTo(${k})">`).join('')}</div>` : ''}
     <section class="pad">
       ${a.status !== 'published' ? `<div class="note ${a.status}"><b>${STATUS[a.status]}</b>${a.rejection_reason ? '<br>' + esc(a.rejection_reason) : ''}</div>` : ''}
       ${a.is_offer ? '<div class="note approved"><b>Special offer</b></div>' : ''}
@@ -244,7 +245,7 @@ async function adDetail(id) {
       ${a.description ? `<h4>Description</h4><p class="txt">${esc(a.description)}</p>` : ''}
       ${a.sections.map(x => `<h4>${esc(x.title)}</h4><p class="txt">${esc(x.body)}</p>`).join('')}
       <a class="seller" href="#/store/${s.id}">${avatar(s)}<div><b>${esc(s.name)}</b> ${s.is_verified ? VERIFIED : ''}<small>${ic('pin')}${esc(s.city)}</small></div>${ic('chev')}</a>
-      ${mine ? `<a class="btn" href="#/ad-form/${a.id}">Edit ad</a>` : contact(s, 'Hi, I am interested in: ' + a.title) + `<button class="link danger" onclick="reportAd(${a.id})">${ic('flag')}Report ad</button>`}
+      ${mine ? `<a class="btn" href="#/ad-form/${a.id}">Edit ad</a>` : contact(s, 'Hi, I am interested: ' + a.title + ', Found this on BioMed Market. Please share details.') + `<button class="link danger" onclick="reportAd(${a.id})">${ic('flag')}Report ad</button>`}
     </section>`);
 }
 
@@ -329,7 +330,7 @@ async function requestForm(title) {
 async function engineers() {
   bar('Engineers', true);
   view(`<section class="pad" style="padding-bottom:0"><small>Biomedical engineers for repair, installation, maintenance and calibration.</small><a class="btn ghost" style="margin:10px 0" href="#/my-engineer">${ic('wrench')}Register as an engineer</a>
-    <div class="filters" style="padding:0"><select onchange="EF.city=this.value;drawEngineers()">${opts([['', 'All cities'], ...CITIES], EF.city)}</select><select onchange="EF.speciality=this.value;drawEngineers()">${opts([['', 'All machines'], ...MACHINES], EF.speciality)}</select></div>
+    <div class="filters" style="padding:0"><select onchange="EF.city=this.value;drawEngineers()">${opts([['', 'All cities'], ...CITIES], EF.city)}</select><select onchange="EF.speciality=this.value;drawEngineers()">${opts([['', 'All machines'], ...MACHINES, 'Others'], EF.speciality)}</select></div>
     <label class="sw" style="margin-top:8px"><input type="checkbox" ${EF.emergency ? 'checked' : ''} onchange="EF.emergency=this.checked?1:'';drawEngineers()"><span></span>Emergency service only</label><label class="sw"><input type="checkbox" ${EF.verified ? 'checked' : ''} onchange="EF.verified=this.checked?1:'';drawEngineers()"><span></span>Verified engineers only</label></section><div id="list">${LOADING}</div>`);
   drawEngineers();
 }
@@ -344,20 +345,21 @@ async function myEngineer() {
   bar('Engineer profile', true);
   if (!need()) return;
   view(LOADING);
-  const e = (await api('/my-engineer')).engineer, v = k => esc(e ? e[k] ?? '' : ''), svc = e && e.services ? e.services.split(', ') : [];
-  const note = !e ? '<div class="note">Register as a service engineer. After admin approval, buyers can find and contact you.</div>'
+  const e = (await api('/my-engineer')).engineer, v = k => esc(e ? e[k] ?? '' : ''), svc = e && e.services ? e.services.split(', ') : [], other = e && !MACHINES.includes(e.speciality);
+  const note = !e ? '<div class="note">Register as a service engineer. After admin approval, users can find and contact you.</div>'
     : e.status === 'pending' ? '<div class="note pending"><b>Under review</b><br>Your profile is being reviewed.</div>'
     : e.status === 'rejected' ? `<div class="note rejected"><b>Profile rejected</b><br>Reason: ${esc(e.rejection_reason || 'Not given')}<br>Update it and save to resubmit.</div>`
-    : `<div class="note approved"><b>Profile approved${e.is_verified ? ' · Verified' : ''}</b><br>Buyers can see you in the Engineers section. Any change you save goes to admin for approval again.</div>`;
+    : `<div class="note approved"><b>Profile approved${e.is_verified ? ' · Verified' : ''}</b><br>Users can see you in the Engineers section. Any change you save goes to admin for approval again.</div>`;
   view(`<section class="pad">${note}<form onsubmit="return send(event,'/my-engineer','Profile saved',route)">
     <label>Full name <i class="req">*</i><input name="name" value="${e ? v('name') : esc(S.user.name)}" maxlength="150" required></label>
-    <label>Main speciality <i class="req">*</i><select name="speciality" required>${opts([['', 'Select machine type'], ...MACHINES], e && e.speciality)}</select></label>
+    <label>Main speciality <i class="req">*</i><select name="speciality" required onchange="const o=this.form.speciality_other;o.parentNode.hidden=this.value!=='Others';o.required=this.value==='Others';if(o.required)o.focus()">${opts([['', 'Select machine type'], ...MACHINES, 'Others'], other ? 'Others' : e && e.speciality)}</select></label>
+    <label ${other ? '' : 'hidden'}>Your speciality <i class="req">*</i><input name="speciality_other" maxlength="100" value="${other ? v('speciality') : ''}" placeholder="Type your speciality, e.g. Dialysis machines" ${other ? 'required' : ''}></label>
     <label>Services you offer<select name="services" multiple>${SERVICES.map(x => `<option ${svc.includes(x) ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     <div class="two"><label>City <i class="req">*</i><select name="city" required>${opts([['', 'Select city'], ...CITIES], e && e.city)}</select></label><label>Experience (years) <i class="req">*</i><input name="experience_years" type="number" min="0" max="60" value="${v('experience_years')}" required></label></div>
     <div class="two"><label>WhatsApp <i class="req">*</i><input name="whatsapp" value="${e ? v('whatsapp') : esc(S.user.phone || '')}" inputmode="tel" required></label><label>Phone<input name="phone" value="${v('phone')}" inputmode="tel"></label></div>
-    <label>Email <i class="req">*</i><input name="email" type="email" maxlength="150" value="${e ? v('email') : esc(S.user.email)}" required></label><small>Until admin verifies you, buyers only see your email. After verification they can also call and WhatsApp you.</small>
+    <label>Email <i class="req">*</i><input name="email" type="email" maxlength="150" value="${e ? v('email') : esc(S.user.email)}" required></label><small>Until admin verifies you, users only see your email. After verification they can also call and WhatsApp you.</small>
     <label>About you<textarea name="about" rows="3" maxlength="2000" placeholder="Brands you work on, training, company…">${v('about')}</textarea></label>
-    ${['front', 'back'].map(x => `<label class="up">${ic('camera')}<span>${e ? `ID card ${x} (replace)` : `ID card ${x} *`}</span><input type="file" name="id_card_${x}" accept="image/*" ${e ? '' : 'required'} onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'ID card ${x}'"></label>`).join('')}<small>Your ID card is only used for verification and is never shown publicly.</small>
+    ${[['id_card_front', 'ID card front', e], ['id_card_back', 'ID card back', e], ['qualification_doc', 'Qualification document (degree / diploma photo)', e && e.has_qualification]].map(([n, l, has]) => `<label class="up">${ic('camera')}<span>${has ? l + ' (replace)' : l + ' *'}</span><input type="file" name="${n}" accept="image/*" ${has ? '' : 'required'} onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'${l}'"></label>`).join('')}<small>Your ID card is only used for verification and is never shown publicly.</small>
     <label class="sw"><input type="checkbox" name="emergency" ${e && e.emergency ? 'checked' : ''}><span></span>Emergency service<small>Available for urgent breakdown calls</small></label>
     <button class="btn">${e ? 'Save changes' : 'Submit for review'}</button></form>${e ? `<button class="link danger" onclick="act('/my-engineer',null,'Profile deleted','DELETE')">Delete engineer profile</button>` : ''}</section>`);
 }
@@ -400,6 +402,15 @@ async function drawExtras() {
   };
   show();
   drawExtras.timer = setInterval(show, 4000);
+}
+
+const galAt = () => { const g = $('#gal'); return g ? Math.round(g.scrollLeft / g.clientWidth) : 0; };
+function galTo(k) { const g = $('#gal'), n = g.children.length; g.scrollTo({ left: ((k + n) % n) * g.clientWidth, behavior: 'smooth' }); }
+function galGo(d) { galTo(galAt() + d); }
+function galSync() {
+  const k = galAt(), c = $('#gcount');
+  if (c) c.textContent = `${k + 1} / ${$('#gal').children.length}`;
+  document.querySelectorAll('.thumbs img').forEach((t, i) => { t.classList.toggle('on', i === k); if (i === k) t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 }
 
 function zoom(src) { sheet(`<img class="idc" src="${esc(src)}">`); }
@@ -548,7 +559,7 @@ async function myStore() {
       <div class="two"><label>City<select name="city" required>${opts([['', 'Select city'], ...CITIES], s && s.city)}</select></label><label>WhatsApp number<input name="whatsapp" value="${v('whatsapp')}" placeholder="03xx xxxxxxx" inputmode="tel" required></label></div>
       <label>Address<input name="address" value="${v('address')}" required></label>
       <label>Contact email<input name="email" type="email" value="${v('email')}"></label>
-      ${up('logo', s ? 'Store logo (optional, replace)' : 'Store logo (optional)')}${up('id_card_front', s ? 'ID card front (replace)' : 'ID card front', 1)}${up('id_card_back', s ? 'ID card back (replace)' : 'ID card back', 1)}
+      ${up('logo', s ? 'Store logo (optional, replace)' : 'Store logo (optional)')}${up('id_card_front', s ? 'ID card front (replace)' : 'ID card front', 1)}${up('id_card_back', s ? 'ID card back (replace)' : 'ID card back', 1)}${s && s.has_business_card ? up('business_card', 'Business card (replace)') : `<label class="up">${ic('camera')}<span>Business card *</span><input type="file" name="business_card" accept="image/*" required onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'Business card'"></label>`}
       <button class="btn">${!s ? 'Submit for review' : s.status === 'rejected' ? 'Resubmit for review' : 'Save changes'}</button>
     </form>${s && s.status !== 'approved' ? `<button class="link danger" onclick="act('/my-store',null,'Application deleted','DELETE')">Delete application</button>` : ''}</section>`);
 }
@@ -784,10 +795,11 @@ async function myReferrals() {
 }
 
 function idCards(id, kind = 'stores') {
-  sheet('<h3>ID card</h3>' + LOADING);
+  sheet('<h3>Documents</h3>' + LOADING);
   run(async () => {
-    const urls = await Promise.all(['front', 'back'].map(async side => URL.createObjectURL(await api(`/admin/${kind}/${id}/id-card/${side}`, { blob: true }))));
-    sheet('<h3>ID card</h3>' + urls.map(u => `<img class="idc" src="${u}">`).join(''));
+    const docs = [['front', 'ID card front'], ['back', 'ID card back'], kind === 'stores' ? ['business', 'Business card'] : ['qualification', 'Qualification document']];
+    const urls = await Promise.all(docs.map(([side]) => api(`/admin/${kind}/${id}/id-card/${side}`, { blob: true }).then(b => URL.createObjectURL(b), () => null)));
+    sheet('<h3>Documents</h3>' + docs.map(([, l], i) => `<h4>${l}</h4>` + (urls[i] ? `<img class="idc" src="${urls[i]}">` : '<small>Not uploaded yet.</small>')).join(''));
   });
 }
 

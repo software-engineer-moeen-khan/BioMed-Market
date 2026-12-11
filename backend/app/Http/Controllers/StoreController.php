@@ -46,6 +46,7 @@ class StoreController extends Controller
     {
         $store = $request->user()->store;
         $card = ($store ? 'nullable' : 'required').'|image|max:5120';
+        $business = ($store?->business_card ? 'nullable' : 'required').'|image|max:5120';
         $data = $request->validate([
             'name' => 'required|string|max:150',
             'owner_name' => 'required|string|max:150',
@@ -57,8 +58,9 @@ class StoreController extends Controller
             'logo' => 'nullable|image|max:5120',
             'id_card_front' => $card,
             'id_card_back' => $card,
+            'business_card' => $business,
         ]);
-        foreach (['logo' => 'public', 'id_card_front' => 'local', 'id_card_back' => 'local'] as $field => $disk) {
+        foreach (['logo' => 'public', 'id_card_front' => 'local', 'id_card_back' => 'local', 'business_card' => 'local'] as $field => $disk) {
             if ($request->hasFile($field)) {
                 $data[$field] = $request->file($field)->store($field === 'logo' ? 'logos' : 'id-cards', $disk);
             } else {

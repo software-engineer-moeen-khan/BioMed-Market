@@ -66,9 +66,9 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
         Route::post('ads/{ad}/{action}', [AdminController::class, 'adAction'])->whereIn('action', ['approve', 'reject', 'ban', 'unban', 'offer', 'priority']);
         Route::get('stores', [AdminController::class, 'stores']);
         Route::post('stores/{store}/{action}', [AdminController::class, 'storeAction'])->whereIn('action', ['approve', 'reject', 'verify', 'ban', 'contact', 'slots', 'banner']);
-        Route::get('stores/{store}/id-card/{side}', [AdminController::class, 'idCard'])->whereIn('side', ['front', 'back']);
+        Route::get('stores/{store}/id-card/{side}', [AdminController::class, 'idCard'])->whereIn('side', ['front', 'back', 'business']);
         Route::get('engineers', [EngineerController::class, 'adminIndex']);
-        Route::get('engineers/{engineer}/id-card/{side}', [EngineerController::class, 'idCard'])->whereIn('side', ['front', 'back']);
+        Route::get('engineers/{engineer}/id-card/{side}', [EngineerController::class, 'idCard'])->whereIn('side', ['front', 'back', 'qualification']);
         Route::post('engineers/{engineer}/{action}', [EngineerController::class, 'adminAction'])->whereIn('action', ['approve', 'reject', 'verify']);
         Route::get('users', [AdminController::class, 'users']);
         Route::post('users/{user}/package', [InsightsController::class, 'assignPackage']);
