@@ -188,3 +188,41 @@ select[multiple]{min-height:44px}
 .cf.on{color:#e11d48}
 details.item summary{list-style:none;cursor:pointer}
 .card .sn{display:flex;align-items:center;gap:3px;min-width:0}.card .sn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card .sn .vf{width:13px;height:13px}.card .sn .vf svg{width:8px;height:8px}
+/* tablet */
+@media (min-width:768px){
+body{max-width:none;padding:64px 0 88px}
+#top{max-width:none;height:64px;padding:0 max(16px,calc(50% - 480px))}
+#tabs{max-width:none;justify-content:center}
+#tabs a{flex:0 1 150px}
+#view{max-width:960px;margin:0 auto}
+#banners{top:64px}
+.grid{grid-template-columns:repeat(3,1fr);gap:16px;padding:16px}
+.card{transition:transform .2s,box-shadow .2s}
+.card:hover{transform:translateY(-3px);box-shadow:0 10px 24px #0f172a14}
+.tiles{grid-template-columns:repeat(4,1fr)}
+.short{grid-template-columns:repeat(6,1fr)}
+.bp a{height:110px}
+.gallery{margin:16px 16px 0;border-radius:16px}
+.gallery img,.noimg{aspect-ratio:auto;height:min(56vw,460px);object-fit:contain}
+.gallery,.gallery+.pad,#view>.pad>form,.auth{max-width:720px;margin-left:auto;margin-right:auto}
+.promo,.ban{border-radius:14px}
+#sheet .panel{top:50%;bottom:auto;width:calc(100% - 32px);max-width:560px;max-height:86vh;border-radius:18px;transform:translateY(-50%)}
+#toast{bottom:96px}
+}
+/* desktop: side menu */
+@media (min-width:1100px){
+body{padding:64px 0 32px 240px}
+#top{padding:0 24px}
+#tabs{top:64px;bottom:0;right:auto;width:240px;height:auto;flex-direction:column;justify-content:flex-start;gap:4px;padding:16px 12px;border-top:0;border-right:1px solid var(--l)}
+#tabs a{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 16px;border-radius:12px;font-size:15px}
+#tabs a:hover{background:#f8fafc}
+#tabs a.on{background:#f0fdfa}
+#tabs a.sell{order:-1;margin-bottom:10px;background:var(--b);color:#fff;font-weight:600}
+#tabs a.sell svg{width:20px;height:20px;padding:0;margin:0;border-radius:0;background:none;box-shadow:none}
+#view{max-width:1200px;padding:0 12px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.tiles{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.short{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+#toast{bottom:32px}
+#totop{bottom:32px;right:28px}
+}
