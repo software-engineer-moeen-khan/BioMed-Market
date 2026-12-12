@@ -37,4 +37,32 @@ class InsightsTest extends TestCase
         $this->get('/api/export/users')->assertForbidden();
         $this->actingAs($user->fresh())->postJson('/api/admin/export/users')->assertForbidden();
     }
+
+    public function test_complaints_dates_reminders_reorder_and_export_all(): void
+    {
+        $user = User::create(['name' => 'Ali', 'email' => 'ali@example.test', 'password' => 'secret123']);
+        $admin = User::create(['name' => 'Admin', 'email' => 'boss@example.test', 'password' => 'secret123']);
+        $admin->forceFill(['is_admin' => true])->save();
+        $package = Package::create(['name' => 'Gold', 'price' => 'PKR 1']);
+        $faq = \App\Models\Faq::create(['question' => 'A?', 'answer' => 'a']);
+        $faq2 = \App\Models\Faq::create(['question' => 'B?', 'answer' => 'b']);
+
+        $id = $this->actingAs($user)->postJson('/api/complaints', ['type' => 'appeal', 'subject' => 'Ad rejected', 'message' => 'Please check'])->assertCreated()->json('id');
+        $this->actingAs($admin)->getJson('/api/admin/complaints?type=appeal')->assertJsonPath('0.user.name', 'Ali');
+        $this->actingAs($admin)->postJson("/api/admin/complaints/$id/reply", ['reply' => 'Fixed'])->assertJsonPath('status', 'resolved');
+        $this->actingAs($user)->getJson('/api/me/complaints')->assertJsonPath('0.admin_reply', 'Fixed');
+
+        $this->actingAs($admin)->postJson("/api/admin/users/$user->id/package", ['package_id' => $package->id, 'starts_on' => today()->subMonth()->toDateString(), 'ends_on' => today()->addDays(3)->toDateString()])
+            ->assertJsonPath('ends_on', today()->addDays(3)->toDateString());
+        $this->actingAs($admin)->getJson('/api/admin/stats')->assertJsonPath('open_complaints', 0);
+        $this->assertDatabaseHas('notifications', ['user_id' => $admin->id, 'title' => 'Package expiring soon']);
+        $this->actingAs($admin)->getJson('/api/admin/stats');
+        $this->assertSame(1, \App\Models\Notification::where('user_id', $admin->id)->count());
+
+        $this->actingAs($admin)->postJson('/api/admin/reorder/faqs', ['ids' => [$faq2->id, $faq->id]])->assertOk();
+        $this->getJson('/api/faqs')->assertJsonPath('0.question', 'B?');
+
+        $url = $this->actingAs($admin)->postJson('/api/admin/export/all')->json('url');
+        $this->get($url)->assertOk()->assertHeader('content-type', 'application/zip');
+    }
 }

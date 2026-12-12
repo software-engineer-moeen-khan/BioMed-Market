@@ -23,7 +23,7 @@ class StoreController extends Controller
             ->orderByDesc('is_verified')
             ->orderBy('name')
             ->get()
-            ->each(fn ($store) => $store->hide_contact && $store->makeHidden(['whatsapp', 'email']));
+            ->each(fn ($store) => $store->hide_contact && $store->makeHidden(['whatsapp', 'phone', 'email']));
     }
 
     public function show(Store $store)
@@ -31,10 +31,10 @@ class StoreController extends Controller
         abort_unless($store->status === 'approved', 404);
 
         if (! $store->is_verified || $store->status !== 'approved') {
-            $store->makeHidden(['whatsapp']);
+            $store->makeHidden(['whatsapp', 'phone']);
         }
 
-        return $store->hide_contact ? $store->makeHidden(['whatsapp', 'email']) : $store;
+        return $store->hide_contact ? $store->makeHidden(['whatsapp', 'phone', 'email']) : $store;
     }
 
     public function mine(Request $request)
@@ -54,6 +54,7 @@ class StoreController extends Controller
             'city' => 'required|string|max:100',
             'address' => 'required|string|max:255',
             'whatsapp' => 'required|string|max:30',
+            'phone' => 'nullable|string|max:30',
             'email' => 'nullable|email|max:150',
             'logo' => 'nullable|image|max:5120',
             'id_card_front' => $card,

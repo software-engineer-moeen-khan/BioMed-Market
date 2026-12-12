@@ -51,10 +51,10 @@ class AdController extends Controller
 
         $ad = $this->listQuery()->with(['properties', 'sections', 'store'])->findOrFail($ad->id);
         if (! $ad->store->is_verified || $ad->store->status !== 'approved') {
-            $ad->store->makeHidden(['whatsapp']);
+            $ad->store->makeHidden(['whatsapp', 'phone']);
         }
         if ($ad->store->hide_contact) {
-            $ad->store->makeHidden(['whatsapp', 'email']);
+            $ad->store->makeHidden(['whatsapp', 'phone', 'email']);
         }
 
         return $ad;

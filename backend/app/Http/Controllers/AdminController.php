@@ -16,7 +16,10 @@ class AdminController extends Controller
 {
     public function stats()
     {
+        InsightsController::remindExpiring();
+
         return [
+            'open_complaints' => \App\Models\Complaint::where('status', 'open')->count(),
             'users' => User::count(),
             'stores' => Store::where('status', 'approved')->count(),
             'pending_stores' => Store::where('status', 'pending')->count(),
@@ -52,7 +55,7 @@ class AdminController extends Controller
 
             return $ad;
         }
-        $reason = $request->validate(['reason' => 'nullable|string|max:255'])['reason'] ?? null;
+        $reason = $request->validate(['reason' => ($action === 'reject' ? 'required' : 'nullable').'|string|max:255'])['reason'] ?? null;
         [$status, $title] = match ($action) {
             'approve' => ['published', 'Your ad was approved'],
             'reject' => ['rejected', 'Your ad was rejected'],
@@ -99,7 +102,7 @@ class AdminController extends Controller
 
             return $store;
         }
-        $reason = $request->validate(['reason' => 'nullable|string|max:255'])['reason'] ?? null;
+        $reason = $request->validate(['reason' => ($action === 'reject' ? 'required' : 'nullable').'|string|max:255'])['reason'] ?? null;
         if ($action === 'verify') {
             $store->update(['is_verified' => ! $store->is_verified]);
 
@@ -147,7 +150,7 @@ class AdminController extends Controller
             return $user;
         }
         abort_if($user->is_admin, 403, 'Admins cannot be banned.');
-        $reason = $request->validate(['reason' => 'nullable|string|max:255'])['reason'] ?? null;
+        $reason = $request->validate(['reason' => ($action === 'reject' ? 'required' : 'nullable').'|string|max:255'])['reason'] ?? null;
         $user->forceFill($action === 'ban' ? ['banned_at' => now(), 'ban_reason' => $reason] : ['banned_at' => null, 'ban_reason' => null])->save();
 
         return $user;

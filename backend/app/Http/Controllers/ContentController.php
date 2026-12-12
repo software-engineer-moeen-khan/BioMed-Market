@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 class ContentController extends Controller
 {
     private const TYPES = [
-        'hospitals' => [Hospital::class, 'name', [
+        'hospitals' => [Hospital::class, 'sort_order', [
             'name' => 'required|string|max:150',
             'speciality' => 'nullable|string|max:150',
             'city' => 'required|string|max:100',
@@ -49,8 +49,19 @@ class ContentController extends Controller
         [$model, $order] = self::TYPES[$type];
 
         return $model::when($type === 'hospitals' && $request->city, fn ($q) => $q->where('city', $request->city))
-            ->orderBy($order, $type === 'announcements' ? 'desc' : 'asc')
+            ->orderBy($order, $type === 'announcements' ? 'desc' : 'asc')->orderBy('id')
             ->get();
+    }
+
+    /** Admin drag and drop: ids in their new order. */
+    public function reorder(Request $request, string $type)
+    {
+        $model = $type === 'departments' ? \App\Models\Department::class : self::TYPES[$type][0];
+        foreach ($request->validate(['ids' => 'required|array', 'ids.*' => 'integer'])['ids'] as $i => $id) {
+            $model::whereKey($id)->update(['sort_order' => $i + 1]);
+        }
+
+        return ['ok' => true];
     }
 
     public function save(Request $request, string $type, ?int $id = null)

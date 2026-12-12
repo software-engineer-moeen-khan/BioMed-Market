@@ -43,6 +43,8 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
     Route::delete('my-store', [StoreController::class, 'destroy']);
 
     Route::get('me/referrals', [InsightsController::class, 'myReferrals']);
+    Route::get('me/complaints', [\App\Http\Controllers\ComplaintController::class, 'mine']);
+    Route::post('complaints', [\App\Http\Controllers\ComplaintController::class, 'store']);
     Route::get('my-requests', [BuyerRequestController::class, 'mine']);
     Route::post('buyer-requests', [BuyerRequestController::class, 'store']);
     Route::post('buyer-requests/{buyerRequest}/close', [BuyerRequestController::class, 'close']);
@@ -83,6 +85,9 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
         Route::delete('departments/{department}', [AdminController::class, 'deleteDepartment']);
         Route::post('departments/{department}/{action}', [AdminController::class, 'departmentAction'])->whereIn('action', ['up', 'archive']);
         Route::post('settings', [AdminController::class, 'saveSettings']);
+        Route::get('complaints', [\App\Http\Controllers\ComplaintController::class, 'index']);
+        Route::post('complaints/{complaint}/reply', [\App\Http\Controllers\ComplaintController::class, 'reply']);
+        Route::post('reorder/{type}', [ContentController::class, 'reorder'])->whereIn('type', ['departments', 'hospitals', 'packages', 'faqs']);
         Route::post('{type}/{id?}', [ContentController::class, 'save'])->where('type', 'hospitals|packages|faqs|headlines|announcements')->whereNumber('id');
         Route::delete('{type}/{id}', [ContentController::class, 'destroy'])->where('type', 'hospitals|packages|faqs|headlines|announcements')->whereNumber('id');
     });

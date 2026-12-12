@@ -37,6 +37,9 @@ class AuthController extends Controller
 
     public function me(Request $request)
     {
+        if ($request->user()->is_admin) {
+            InsightsController::remindExpiring();
+        }
         return $request->user()->load(['store', 'currentPackage'])->loadCount(['referrals', 'notifications as unread_count' => fn ($q) => $q->whereNull('read_at')]);
     }
 
