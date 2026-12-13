@@ -219,7 +219,8 @@ class AdminController extends Controller
         ]);
         unset($data['payment_qr']);
         if ($request->hasFile('payment_qr')) {
-            $data['payment_qr'] = \Illuminate\Support\Facades\Storage::disk('public')->url($request->file('payment_qr')->store('settings', 'public'));
+            // The database disk has no url(), so build it like other uploads.
+            $data['payment_qr'] = asset('storage/'.$request->file('payment_qr')->store('settings', 'public'));
         }
         foreach ($data as $key => $value) {
             Setting::updateOrCreate(['key' => $key], ['value' => $value]);

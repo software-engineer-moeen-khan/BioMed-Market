@@ -69,6 +69,9 @@ class InsightsTest extends TestCase
         $package->update(['is_subscribable' => false]);
         $this->actingAs($user)->postJson("/api/packages/$package->id/pay", ['transaction_id' => 'TX9'])->assertStatus(422);
 
+        $qr = $this->actingAs($admin)->post('/api/admin/settings', ['payment_qr' => \Illuminate\Http\UploadedFile::fake()->image('qr.png')], ['Accept' => 'application/json'])->assertOk()->json('payment_qr');
+        $this->assertStringContainsString('/storage/settings/', $qr);
+
         $url = $this->actingAs($admin)->postJson('/api/admin/export/all')->json('url');
         $this->get($url)->assertOk()->assertHeader('content-type', 'application/zip');
     }
