@@ -250,3 +250,7 @@ body{padding:64px 0 32px 240px}
 .pay form{text-align:left}
 .pay .qr{width:100%;max-width:280px;margin:0 auto;border:1px solid var(--l);border-radius:12px}
 .btn.out{background:#fff;border:1.5px solid #0f172a;color:var(--b)}
+
+#totop{width:40px;height:40px;right:12px;opacity:0;background:#0f766ee6}
+#totop svg{width:18px;height:18px}
+#totop.show{opacity:1}

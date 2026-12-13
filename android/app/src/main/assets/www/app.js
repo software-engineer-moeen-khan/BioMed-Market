@@ -897,6 +897,16 @@ async function route() {
 }
 
 document.body.insertAdjacentHTML('beforeend', `<button id="totop" aria-label="Scroll to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">${ic('up')}</button>`);
-window.addEventListener('scroll', () => $('#totop').classList.toggle('show', window.scrollY > 600), { passive: true });
+// Scroll-to-top only on long lists, only while the user scrolls back up, never near the end of the page.
+const TOTOP = /^#\/(|stores|store\/\d+|favorites|notifications|my-ads|hospitals|engineers|requests|my-requests|offers|admin\/(ads|stores|engineers|users|hospitals|appeals|subscriptions|referrals))$/;
+let lastY = 0, topTimer;
+window.addEventListener('scroll', () => {
+  const y = window.scrollY, b = $('#totop'), up = y < lastY - 4, room = document.documentElement.scrollHeight - innerHeight - y > 220;
+  if (Math.abs(y - lastY) > 4) b.classList.toggle('show', TOTOP.test(location.hash || '#/') && up && y > innerHeight * 1.5 && room);
+  lastY = y;
+  clearTimeout(topTimer);
+  topTimer = setTimeout(() => b.classList.remove('show'), 2500);
+}, { passive: true });
+window.addEventListener('hashchange', () => $('#totop').classList.remove('show'));
 window.addEventListener('hashchange', route);
 loadMe().then(route);
