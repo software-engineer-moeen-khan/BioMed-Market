@@ -112,11 +112,11 @@ class InsightsController extends Controller
         return ['url' => URL::temporarySignedRoute('export', now()->addMinutes(10), ['type' => $type])];
     }
 
-    /** Tell admins once about packages that end within 7 days and are not renewed. */
+    /** Tell admins once when a package has expired and was not renewed. */
     public static function remindExpiring(): void
     {
         $due = UserPackage::with('user:id,name')->whereNull('reminded_at')
-            ->whereBetween('ends_on', [today()->subDays(30), today()->addDays(7)])->get();
+            ->whereBetween('ends_on', [today()->subDays(30), today()->subDay()])->get();
         if ($due->isEmpty()) {
             return;
         }
@@ -127,8 +127,8 @@ class InsightsController extends Controller
                 foreach ($admins as $admin) {
                     \App\Models\Notification::create([
                         'user_id' => $admin,
-                        'title' => $p->ends_on->isPast() ? 'Package expired' : 'Package expiring soon',
-                        'body' => ($p->user?->name ?? 'A user').': '.$p->package_name.' ends on '.$p->ends_on->toDateString(),
+                        'title' => 'Package expired',
+                        'body' => ($p->user?->name ?? 'A user').': '.$p->package_name.' ended on '.$p->ends_on->toDateString(),
                     ]);
                 }
             }

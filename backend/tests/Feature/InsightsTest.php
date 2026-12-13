@@ -52,10 +52,10 @@ class InsightsTest extends TestCase
         $this->actingAs($admin)->postJson("/api/admin/complaints/$id/reply", ['reply' => 'Fixed'])->assertJsonPath('status', 'resolved');
         $this->actingAs($user)->getJson('/api/me/complaints')->assertJsonPath('0.admin_reply', 'Fixed');
 
-        $this->actingAs($admin)->postJson("/api/admin/users/$user->id/package", ['package_id' => $package->id, 'starts_on' => today()->subMonth()->toDateString(), 'ends_on' => today()->addDays(3)->toDateString()])
-            ->assertJsonPath('ends_on', today()->addDays(3)->toDateString());
+        $this->actingAs($admin)->postJson("/api/admin/users/$user->id/package", ['package_id' => $package->id, 'starts_on' => today()->subMonth()->toDateString(), 'ends_on' => today()->subDay()->toDateString()])
+            ->assertJsonPath('ends_on', today()->subDay()->toDateString());
         $this->actingAs($admin)->getJson('/api/admin/stats')->assertJsonPath('open_complaints', 0);
-        $this->assertDatabaseHas('notifications', ['user_id' => $admin->id, 'title' => 'Package expiring soon']);
+        $this->assertDatabaseHas('notifications', ['user_id' => $admin->id, 'title' => 'Package expired']);
         $this->actingAs($admin)->getJson('/api/admin/stats');
         $this->assertSame(1, \App\Models\Notification::where('user_id', $admin->id)->count());
 
