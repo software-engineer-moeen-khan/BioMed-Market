@@ -215,7 +215,12 @@ class AdminController extends Controller
             'banner_seconds' => 'nullable|integer|min:2|max:60',
             'request_days' => 'nullable|integer|min:1|max:90',
             'privacy_policy' => 'nullable|string|max:20000',
+            'payment_qr' => 'nullable|image|max:5120',
         ]);
+        unset($data['payment_qr']);
+        if ($request->hasFile('payment_qr')) {
+            $data['payment_qr'] = \Illuminate\Support\Facades\Storage::disk('public')->url($request->file('payment_qr')->store('settings', 'public'));
+        }
         foreach ($data as $key => $value) {
             Setting::updateOrCreate(['key' => $key], ['value' => $value]);
         }

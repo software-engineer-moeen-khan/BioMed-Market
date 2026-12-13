@@ -7,4 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 class Package extends Model
 {
     protected $guarded = [];
+
+    protected $casts = ['is_featured' => 'boolean', 'is_subscribable' => 'boolean'];
 }

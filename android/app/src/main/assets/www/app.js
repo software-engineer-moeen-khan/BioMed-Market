@@ -433,7 +433,21 @@ async function packages() {
   bar('Packages', true);
   view(LOADING);
   const [l, s] = await Promise.all([api('/packages'), settings()]);
-  view(`<section class="pad">${l.map(p => `<div class="pkg ${p.is_featured ? 'best' : ''}">${p.is_featured ? '<span class="tag">Best value</span>' : ''}<h3>${esc(p.name)}</h3>${p.tagline ? `<small>${esc(p.tagline)}</small>` : ''}<b class="price">${esc(p.price)}</b>${p.features ? `<p class="txt">${esc(p.features).split('\n').map(x => '✓ ' + x).join('\n')}</p>` : ''}</div>`).join('') || EMPTY('No packages yet.')}<h4>Book a slot</h4>${reach(s.support_phone, s.support_whatsapp, s.support_email)}</section>`);
+  packages.l = l;
+  view(`<section class="pad">${l.map(p => `<div class="pkg ${p.is_featured ? 'best' : ''}" ${p.is_subscribable ? `onclick="pkgOpen(${p.id})"` : ''}>${p.is_featured ? '<span class="tag">Best value</span>' : ''}<h3>${esc(p.name)}</h3>${p.tagline ? `<small>${esc(p.tagline)}</small>` : ''}<b class="price">${esc(p.price)}</b>${p.features ? `<p class="txt">${esc(p.features).split('\n').map(x => '✓ ' + x).join('\n')}</p>` : ''}${p.is_subscribable ? '<span class="sub">Tap to subscribe</span>' : ''}</div>`).join('') || EMPTY('No packages yet.')}<h4>Book a slot</h4>${reach(s.support_phone, s.support_whatsapp, s.support_email)}</section>`);
+}
+
+function pkgOpen(id) {
+  const p = packages.l.find(x => x.id === id), close = '<button class="btn out" onclick="$(\'#pay\').remove()">Not Now</button>';
+  document.body.insertAdjacentHTML('beforeend', `<div class="pay" id="pay"><div class="pin"><h2>${esc(p.name)}</h2>${p.tagline ? `<p>${esc(p.tagline)}</p>` : ''}<button class="btn" onclick="pkgPay(${id})">Subscribe</button>${close}</div></div>`);
+  addEventListener('hashchange', () => $('#pay') && $('#pay').remove(), { once: true });
+  pkgOpen.close = close;
+}
+
+async function pkgPay(id) {
+  if (!need()) return;
+  const p = packages.l.find(x => x.id === id), s = await settings();
+  $('#pay .pin').innerHTML = `<h2>${esc(p.name)}</h2><b class="price">${esc(p.price)}</b>${s.payment_qr ? `<img class="qr" src="${esc(s.payment_qr)}">` : '<div class="note">Payment QR code is not added yet. Please contact support.</div>'}<small style="justify-content:center">Scan the QR code and pay, then enter your Transaction ID.</small><form onsubmit="return send(event,'/packages/${id}/pay','Payment sent. Admin will activate your package soon.',()=>$('#pay').remove())"><label>Transaction ID <i class="req">*</i><input name="transaction_id" maxlength="100" required></label><button class="btn">Paid</button></form>${pkgOpen.close}`;
 }
 
 async function help() {
@@ -512,7 +526,7 @@ async function account() {
 
 async function shareCode(code) {
   const link = (await settings().catch(() => ({}))).app_download_link;
-  const text = `Join BioMed Market, Pakistan's medical equipment marketplace. Use my referral code ${code} when you sign up.` + (link ? `\nDownload the app: ${link}` : '');
+  const text = `Join BioMed Market, Pakistan's medical equipment marketplace. Use my referral code ${code} when you sign up.` + (link ? `\nUse web app: ${link}` : '');
   if (window.Android && Android.share) return Android.share(text);
   if (navigator.share) return navigator.share({ text }).catch(() => {});
   location.href = 'https://wa.me/?text=' + encodeURIComponent(text);
@@ -673,7 +687,7 @@ function saveAd(btn, id, submit) {
 
 const CRUD = {
   hospitals: ['Hospital', h => [h.name, [h.speciality, h.city].filter(Boolean).join(' · ')], [['name', 'Name', 1], ['speciality', 'Speciality (e.g. Cardiology, Orthopedics)'], ['city', 'City', 1, 'city'], ['phone', 'Phone'], ['address', 'Address', 1], ['email', 'Email', 0, 'email'], ['website', 'Website (optional, https://…)', 0, 'url'], ['logo', 'Logo (optional)', 0, 'file']]],
-  packages: ['Package', p => [p.name, p.price + (p.is_featured ? ' · Best value' : '')], [['name', 'Name', 1], ['tagline', 'Tagline'], ['price', 'Price (e.g. PKR 30,000 / year)', 1], ['features', 'Features (one per line)', 0, 'area'], ['is_featured', 'Highlight as best value', 0, 'bool'], ['sort_order', 'Sort order', 0, 'number']]],
+  packages: ['Package', p => [p.name, p.price + (p.is_featured ? ' · Best value' : '')], [['name', 'Name', 1], ['tagline', 'Tagline'], ['price', 'Price (e.g. PKR 30,000 / year)', 1], ['features', 'Features (one per line)', 0, 'area'], ['is_featured', 'Highlight as best value', 0, 'bool'], ['is_subscribable', 'Users can subscribe (shows Subscribe button)', 0, 'bool'], ['sort_order', 'Sort order', 0, 'number']]],
   faqs: ['FAQ', f => [f.question, f.answer], [['question', 'Question', 1], ['answer', 'Answer', 1, 'area'], ['sort_order', 'Sort order', 0, 'number']]],
   headlines: ['Headline', h => [h.text, ''], [['text', 'Headline (e.g. Free delivery on orders above Rs 10,000)', 1]]],
   announcements: ['Announcement', a => [a.title, a.body], [['title', 'Title', 1], ['body', 'Message', 1, 'area']]],
@@ -714,13 +728,19 @@ async function adminList(kind) {
     html = seg('appeals', { open: 'Open', resolved: 'Resolved', '': 'All' }) + (l.map(c => `<div class="item col"><div class="item in"><span class="av">${ic(c.type === 'appeal' ? 'chat' : 'flag')}</span><div><b>${esc(c.subject)}</b><small class="st ${c.type === 'appeal' ? 'pending' : 'rejected'}">${c.type}</small><small>${esc(c.user ? c.user.name + ' · ' + c.user.email : '')} · ${ago(c.created_at)}</small><p class="txt">${esc(c.message)}</p>${c.admin_reply ? `<small class="st approved">Reply: ${esc(c.admin_reply)}</small>` : ''}</div></div><div class="acts">${btn(c.admin_reply ? 'Reply again' : 'Reply and resolve', `ask('Reply (sent to the user)',r=>act('/admin/complaints/${c.id}/reply',{reply:r}))`, 'ok')}</div></div>`).join('') || EMPTY('Nothing here.'));
   } else if (kind === 'subscriptions') {
     AF.subs = AF.subs || 'active';
+    const SEGS = seg('subs', { payments: 'Payments', active: 'Active', expiring: 'Expiring in 7 days', expired: 'Expired', '': 'All' });
+    if (AF.subs === 'payments') {
+      const pl = await api('/admin/package-payments');
+      view(SEGS + (pl.map(p => `<div class="item col"><div class="item in"><span class="av">${ic('tag')}</span><div><b>${esc(p.user ? p.user.name : 'Deleted user')}</b><small>${esc(p.user ? p.user.email + (p.user.phone ? ' · ' + p.user.phone : '') : '')}</small><small>${esc(p.package_name)}${p.package_price ? ' · ' + esc(p.package_price) : ''}</small><small>Transaction ID: <b>${esc(p.transaction_id)}</b></small><small class="st ${p.status === 'pending' ? 'pending' : p.status}">${p.status === 'pending' ? 'Waiting for check' : p.status} · ${ago(p.created_at)}</small></div></div>${p.status === 'pending' && p.user ? `<div class="acts">${btn('Activate package', `pkgForm(${p.user_id},'${js(p.user.name)}',${p.package_id},${p.id})`, 'ok')}${btn('Reject', why('Reason (sent to the user)', `/admin/package-payments/${p.id}/reject`), 'bad')}</div>` : ''}</div>`).join('') || EMPTY('No payments yet.')));
+      return;
+    }
     const l = await api('/admin/user-packages?status=' + AF.subs);
-    html = seg('subs', { active: 'Active', expiring: 'Expiring in 7 days', expired: 'Expired', '': 'All' }) + `<section class="pad" style="padding-top:0"><small>Give a package from Users > Package. Renewals start after the current one ends.</small></section>` + (l.map(p => `<div class="item col"><div class="item in"><span class="av">${ic('tag')}</span><div><b>${esc(p.user ? p.user.name : 'Deleted user')}</b><small>${esc(p.user ? p.user.email : '')}</small><small>${esc(p.package_name)} · ${p.starts_on} to ${p.ends_on}${p.amount ? ' · ' + esc(p.amount) : ''}</small>${p.note ? `<small>${esc(p.note)}</small>` : ''}<small class="st ${p.is_active ? 'approved' : 'rejected'}">${p.is_active ? 'Active' : 'Expired'}</small></div></div><div class="acts">${btn('Delete', `act('/admin/user-packages/${p.id}',null,'Deleted','DELETE')`, 'bad')}</div></div>`).join('') || EMPTY('Nothing here.'));
+    html = SEGS + `<section class="pad" style="padding-top:0"><small>Give a package from Users > Package. Renewals start after the current one ends.</small></section>` + (l.map(p => `<div class="item col"><div class="item in"><span class="av">${ic('tag')}</span><div><b>${esc(p.user ? p.user.name : 'Deleted user')}</b><small>${esc(p.user ? p.user.email : '')}</small><small>${esc(p.package_name)} · ${p.starts_on} to ${p.ends_on}${p.amount ? ' · ' + esc(p.amount) : ''}</small>${p.note ? `<small>${esc(p.note)}</small>` : ''}<small class="st ${p.is_active ? 'approved' : 'rejected'}">${p.is_active ? 'Active' : 'Expired'}</small></div></div><div class="acts">${btn('Delete', `act('/admin/user-packages/${p.id}',null,'Deleted','DELETE')`, 'bad')}</div></div>`).join('') || EMPTY('Nothing here.'));
   } else if (kind === 'referrals') {
     const l = await api('/admin/referrals');
     html = l.map((u, i) => `<details class="item col"><summary class="item in"><span class="av">${i + 1}</span><div><b>${esc(u.name)}</b><small>${esc(u.email)} · code ${esc(u.referral_code || '-')}</small><small class="st approved">${u.referrals_count} joined · ${u.referred_sellers_count} became sellers</small></div></summary>${u.referrals.map(r => `<small class="pad" style="padding:4px 14px">${esc(r.name)} · ${esc(r.email)} · ${ago(r.created_at)}</small>`).join('')}</details>`).join('') || EMPTY('No referrals yet.');
   } else if (kind === 'export') {
-    html = `<section class="pad"><small>Downloads a CSV file that opens in Excel or Google Sheets.</small><button class="btn" style="margin-top:10px" onclick="exportCsv('all',this)">${ic('list')}Export all (ZIP of every CSV)</button>${[['users', 'Users'], ['stores', 'Stores'], ['ads', 'Ads'], ['engineers', 'Engineers'], ['requests', 'Buyer requests'], ['referrals', 'Referrals'], ['packages', 'Package subscriptions'], ['complaints', 'Complaints & appeals']].map(([k, l]) => `<button class="btn ghost" style="margin-top:10px" onclick="exportCsv('${k}',this)">${ic('list')}Export ${l}</button>`).join('')}</section>`;
+    html = `<section class="pad"><small>Downloads a CSV file that opens in Excel or Google Sheets.</small><button class="btn" style="margin-top:10px" onclick="exportCsv('all',this)">${ic('list')}Export all (ZIP of every CSV)</button>${[['users', 'Users'], ['stores', 'Stores'], ['ads', 'Ads'], ['engineers', 'Engineers'], ['requests', 'Buyer requests'], ['referrals', 'Referrals'], ['packages', 'Package subscriptions'], ['complaints', 'Complaints & appeals'], ['payments', 'Package payments']].map(([k, l]) => `<button class="btn ghost" style="margin-top:10px" onclick="exportCsv('${k}',this)">${ic('list')}Export ${l}</button>`).join('')}</section>`;
   } else if (kind === 'users') {
     const l = (await api('/admin/users?q=' + encodeURIComponent(AF.q))).data;
     html = `<div class="search" style="margin-bottom:12px">${ic('search')}<input placeholder="Search by name, email or phone" value="${esc(AF.q)}" oninput="if(!this.value.trim()&&AF.q){AF.q='';route()}" onkeydown="if(event.key==='Enter'){AF.q=this.value.trim();route()}"></div>` + (l.map(u => `<div class="item col"><div class="item in"><span class="av">${esc(u.name[0].toUpperCase())}</span><div><b>${esc(u.name)}${u.is_admin ? ' · Admin' : ''}</b><small>${esc(u.email)}</small><small class="st ${u.banned_at ? 'banned' : 'approved'}">${u.banned_at ? 'Banned' : 'Active'} · ${u.ads_count} ads${u.referral_code ? ` · code ${esc(u.referral_code)} (${u.referrals_count} referred)` : ''}</small>${u.current_package ? `<small class="st approved">${esc(u.current_package.package_name)} until ${u.current_package.ends_on}</small>` : ''}</div></div><div class="acts">${u.banned_at ? btn('Unban', `act('/admin/users/${u.id}/unban')`) : u.is_admin ? '' : btn('Ban', why('Ban user', `/admin/users/${u.id}/ban`), 'bad')}${btn(u.is_admin ? 'Remove admin' : 'Make admin', `act('/admin/users/${u.id}/admin')`)}${btn('Referral code', set('Referral code', `/admin/users/${u.id}/referral`, 'code', u.referral_code))}${btn('Package', `pkgForm(${u.id},'${js(u.name)}')`)}</div></div>`).join('') || EMPTY('No users found.'));
@@ -739,9 +759,10 @@ async function adminList(kind) {
       <label>Support phone<input name="support_phone" value="${v('support_phone')}" inputmode="tel"></label>
       <label>WhatsApp number<input name="support_whatsapp" value="${v('support_whatsapp')}" inputmode="tel"></label>
       <label>Max photos per ad (1-5)<input name="max_ad_images" type="number" min="1" max="5" value="${v('max_ad_images') || 5}"></label>
-      <label>App download link<small>Added to the message when users share their referral code</small><input name="app_download_link" type="url" value="${v('app_download_link')}" placeholder="https://…"></label>
+      <label>Web app link<small>Added to the message when users share their referral code</small><input name="app_download_link" type="url" value="${v('app_download_link')}" placeholder="https://…"></label>
       <label>Home banner slide time (seconds)<input name="banner_seconds" type="number" min="2" max="60" value="${v('banner_seconds') || 4}"></label>
       <label>Buyer requests stay for<small>After this time a request is deleted automatically</small><select name="request_days">${opts([[1, '1 day'], [2, '2 days'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '1 month']], s.request_days || 7)}</select></label>
+      <label class="up">${ic('camera')}<span>Payment QR code image${s.payment_qr ? ' (replace)' : ''}</span><input type="file" name="payment_qr" accept="image/*" onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'Payment QR code image'"></label>${s.payment_qr ? `<img class="idc" style="max-width:200px" src="${esc(s.payment_qr)}">` : ''}<small>Users see this QR code when they tap Subscribe on a package.</small>
       <label>Privacy policy<textarea name="privacy_policy" rows="8">${v('privacy_policy')}</textarea></label>
       <button class="btn">Save settings</button></form></section>`;
   } else {
@@ -788,7 +809,7 @@ function crudForm(kind, id) {
     const v = esc(o[k] ?? ''), r = req ? 'required' : '';
     if (type === 'file') return `<label class="up">${ic('camera')}<span>${l}</span><input type="file" name="${k}" accept="image/*" onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'${l}'"></label>`;
     if (type === 'city') return `<label>${l}<select name="${k}" ${r}>${opts([['', 'Select city'], ...CITIES], o[k])}</select></label>`;
-    if (type === 'bool') return `<label>${l}<select name="${k}">${opts([[0, 'No'], [1, 'Yes']], o[k] ? 1 : 0)}</select></label>`;
+    if (type === 'bool') return `<label>${l}<select name="${k}">${opts([[0, 'No'], [1, 'Yes']], (o[k] ?? k === 'is_subscribable') ? 1 : 0)}</select></label>`;
     if (type === 'area') return `<label>${l}<textarea name="${k}" ${r}>${v}</textarea></label>`;
     return `<label>${l}<input name="${k}" type="${type || 'text'}" value="${v}" ${r}></label>`;
   };
@@ -821,9 +842,9 @@ function exportCsv(type, b) {
 
 const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
-async function pkgForm(id, name) {
+async function pkgForm(id, name, pkgId, payId) {
   const l = await api('/packages');
-  sheet(`<h3>Give package to ${esc(name)}</h3><form onsubmit="return send(event,'/admin/users/${id}/package','Package added',route)"><label>Package<select name="package_id" required>${opts([['', 'Select package'], ...l.map(p => [p.id, p.name + ' · ' + p.price])])}</select></label><div class="two"><label>From<input type="date" name="starts_on" value="${day(0)}" required></label><label>To<input type="date" name="ends_on" value="${day(364)}" required></label></div><label>Amount paid<input name="amount" maxlength="60" placeholder="e.g. PKR 30,000"></label><label>Note<input name="note" maxlength="255" placeholder="Payment ref, discount…"></label><button class="btn">Add package</button></form>`);
+  sheet(`<h3>Give package to ${esc(name)}</h3><form onsubmit="return send(event,'/admin/users/${id}/package','Package added',route)"><label>Package<select name="package_id" required>${opts([['', 'Select package'], ...l.map(p => [p.id, p.name + ' · ' + p.price])], pkgId)}</select></label>${payId ? `<input type="hidden" name="payment_id" value="${payId}">` : ''}<div class="two"><label>From<input type="date" name="starts_on" value="${day(0)}" required></label><label>To<input type="date" name="ends_on" value="${day(364)}" required></label></div><label>Amount paid<input name="amount" maxlength="60" placeholder="e.g. PKR 30,000"></label><label>Note<input name="note" maxlength="255" placeholder="Payment ref, discount…"></label><button class="btn">Add package</button></form>`);
 }
 
 async function complaints() {

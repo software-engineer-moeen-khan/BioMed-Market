@@ -44,6 +44,7 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
 
     Route::get('me/referrals', [InsightsController::class, 'myReferrals']);
     Route::get('me/complaints', [\App\Http\Controllers\ComplaintController::class, 'mine']);
+    Route::post('packages/{package}/pay', [InsightsController::class, 'pay']);
     Route::post('complaints', [\App\Http\Controllers\ComplaintController::class, 'store']);
     Route::get('my-requests', [BuyerRequestController::class, 'mine']);
     Route::post('buyer-requests', [BuyerRequestController::class, 'store']);
@@ -85,6 +86,8 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
         Route::delete('departments/{department}', [AdminController::class, 'deleteDepartment']);
         Route::post('departments/{department}/{action}', [AdminController::class, 'departmentAction'])->whereIn('action', ['up', 'archive']);
         Route::post('settings', [AdminController::class, 'saveSettings']);
+        Route::get('package-payments', [InsightsController::class, 'payments']);
+        Route::post('package-payments/{payment}/reject', [InsightsController::class, 'rejectPayment']);
         Route::get('complaints', [\App\Http\Controllers\ComplaintController::class, 'index']);
         Route::post('complaints/{complaint}/reply', [\App\Http\Controllers\ComplaintController::class, 'reply']);
         Route::post('reorder/{type}', [ContentController::class, 'reorder'])->whereIn('type', ['departments', 'hospitals', 'packages', 'faqs']);

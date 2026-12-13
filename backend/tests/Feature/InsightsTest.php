@@ -62,6 +62,13 @@ class InsightsTest extends TestCase
         $this->actingAs($admin)->postJson('/api/admin/reorder/faqs', ['ids' => [$faq2->id, $faq->id]])->assertOk();
         $this->getJson('/api/faqs')->assertJsonPath('0.question', 'B?');
 
+        $pay = $this->actingAs($user)->postJson("/api/packages/$package->id/pay", ['transaction_id' => 'TX123'])->assertCreated()->json('id');
+        $this->actingAs($admin)->getJson('/api/admin/package-payments?status=pending')->assertJsonPath('0.transaction_id', 'TX123')->assertJsonPath('0.user.name', 'Ali');
+        $this->actingAs($admin)->postJson("/api/admin/users/$user->id/package", ['package_id' => $package->id, 'months' => 1, 'payment_id' => $pay])->assertCreated();
+        $this->assertDatabaseHas('package_payments', ['id' => $pay, 'status' => 'approved']);
+        $package->update(['is_subscribable' => false]);
+        $this->actingAs($user)->postJson("/api/packages/$package->id/pay", ['transaction_id' => 'TX9'])->assertStatus(422);
+
         $url = $this->actingAs($admin)->postJson('/api/admin/export/all')->json('url');
         $this->get($url)->assertOk()->assertHeader('content-type', 'application/zip');
     }
