@@ -213,6 +213,7 @@ class AdminController extends Controller
             'max_ad_images' => 'nullable|integer|min:1|max:5',
             'app_download_link' => 'nullable|url|max:255',
             'banner_seconds' => 'nullable|integer|min:2|max:60',
+            'headline_seconds' => 'nullable|integer|min:1|max:120',
             'request_days' => 'nullable|integer|min:1|max:90',
             'privacy_policy' => 'nullable|string|max:20000',
             'payment_qr' => 'nullable|image|max:5120',

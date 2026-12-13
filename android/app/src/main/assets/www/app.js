@@ -401,7 +401,7 @@ async function drawExtras() {
     el.innerHTML = `<div class="hl">${ic('bell')}<span>${esc(h[i++ % h.length].text)}</span></div>`;
   };
   show();
-  drawExtras.timer = setInterval(show, 4000);
+  drawExtras.timer = setInterval(show, (+(await settings().catch(() => ({}))).headline_seconds || 4) * 1000);
 }
 
 const galAt = () => { const g = $('#gal'); return g ? Math.round(g.scrollLeft / g.clientWidth) : 0; };
@@ -760,6 +760,7 @@ async function adminList(kind) {
       <label>WhatsApp number<input name="support_whatsapp" value="${v('support_whatsapp')}" inputmode="tel"></label>
       <label>Max photos per ad (1-5)<input name="max_ad_images" type="number" min="1" max="5" value="${v('max_ad_images') || 5}"></label>
       <label>Web app link<small>Added to the message when users share their referral code</small><input name="app_download_link" type="url" value="${v('app_download_link')}" placeholder="https://…"></label>
+      <label>Home headline change time (seconds)<small>Type how many seconds each headline stays before the next one</small><input name="headline_seconds" type="number" min="1" max="120" value="${v('headline_seconds') || 4}"></label>
       <label>Home banner slide time (seconds)<input name="banner_seconds" type="number" min="2" max="60" value="${v('banner_seconds') || 4}"></label>
       <label>Buyer requests stay for<small>After this time a request is deleted automatically</small><select name="request_days">${opts([[1, '1 day'], [2, '2 days'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '1 month']], s.request_days || 7)}</select></label>
       <label class="up">${ic('camera')}<span>Payment QR code image${s.payment_qr ? ' (replace)' : ''}</span><input type="file" name="payment_qr" accept="image/*" onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'Payment QR code image'"></label>${s.payment_qr ? `<img class="idc" style="max-width:200px" src="${esc(s.payment_qr)}">` : ''}<small>Users see this QR code when they tap Subscribe on a package.</small>
@@ -768,10 +769,10 @@ async function adminList(kind) {
   } else {
     const [label, row] = CRUD[kind];
     adminList.rows = await api('/' + kind);
-    html = `<section class="pad"><button class="btn" onclick="crudForm('${kind}')">${ic('plus')}Add ${label.toLowerCase()}</button>${kind === 'announcements' ? '<small style="margin-top:8px">A new announcement is sent to every user as a notification.</small>' : ''}${kind === 'headlines' ? '<small style="margin-top:8px">Headlines rotate in the strip at the top of the Home screen.</small>' : ''}</section>` + (adminList.rows.length && ['hospitals', 'packages', 'faqs'].includes(kind) ? DRAG : '') + '<div id="sortbox">' + (adminList.rows.map(x => { const [a, b] = row(x); return `<div class="item" data-id="${x.id}">${['hospitals', 'packages', 'faqs'].includes(kind) ? `<span class="grip">${GRIP}</span>` : ''}${kind === 'hospitals' ? avatar(x) : ''}<div><b>${esc(a)}</b><small>${esc(b)}</small></div>${btn('Edit', `crudForm('${kind}',${x.id})`)}${btn('Delete', `act('/admin/${kind}/${x.id}',null,'Deleted','DELETE')`, 'bad')}</div>`; }).join('') || EMPTY('Nothing here yet. Add one to get started.')) + '</div>';
+    html = `<section class="pad"><button class="btn" onclick="crudForm('${kind}')">${ic('plus')}Add ${label.toLowerCase()}</button>${kind === 'announcements' ? '<small style="margin-top:8px">A new announcement is sent to every user as a notification.</small>' : ''}${kind === 'headlines' ? '<small style="margin-top:8px">Headlines rotate in the strip at the top of the Home screen.</small>' : ''}</section>` + (adminList.rows.length && ['hospitals', 'packages', 'faqs', 'headlines'].includes(kind) ? DRAG : '') + '<div id="sortbox">' + (adminList.rows.map(x => { const [a, b] = row(x); return `<div class="item" data-id="${x.id}">${['hospitals', 'packages', 'faqs', 'headlines'].includes(kind) ? `<span class="grip">${GRIP}</span>` : ''}${kind === 'hospitals' ? avatar(x) : ''}<div><b>${esc(a)}</b><small>${esc(b)}</small></div>${btn('Edit', `crudForm('${kind}',${x.id})`)}${btn('Delete', `act('/admin/${kind}/${x.id}',null,'Deleted','DELETE')`, 'bad')}</div>`; }).join('') || EMPTY('Nothing here yet. Add one to get started.')) + '</div>';
   }
   view(html);
-  if (['departments', 'hospitals', 'packages', 'faqs'].includes(kind) && $('#sortbox')) sortable($('#sortbox'), kind);
+  if (['departments', 'hospitals', 'packages', 'faqs', 'headlines'].includes(kind) && $('#sortbox')) sortable($('#sortbox'), kind);
 }
 
 const GRIP = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';

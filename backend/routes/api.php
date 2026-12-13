@@ -90,7 +90,7 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
         Route::post('package-payments/{payment}/reject', [InsightsController::class, 'rejectPayment']);
         Route::get('complaints', [\App\Http\Controllers\ComplaintController::class, 'index']);
         Route::post('complaints/{complaint}/reply', [\App\Http\Controllers\ComplaintController::class, 'reply']);
-        Route::post('reorder/{type}', [ContentController::class, 'reorder'])->whereIn('type', ['departments', 'hospitals', 'packages', 'faqs']);
+        Route::post('reorder/{type}', [ContentController::class, 'reorder'])->whereIn('type', ['departments', 'hospitals', 'packages', 'faqs', 'headlines']);
         Route::post('{type}/{id?}', [ContentController::class, 'save'])->where('type', 'hospitals|packages|faqs|headlines|announcements')->whereNumber('id');
         Route::delete('{type}/{id}', [ContentController::class, 'destroy'])->where('type', 'hospitals|packages|faqs|headlines|announcements')->whereNumber('id');
     });

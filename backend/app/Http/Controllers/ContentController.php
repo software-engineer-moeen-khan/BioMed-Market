@@ -38,7 +38,7 @@ class ContentController extends Controller
             'answer' => 'required|string|max:3000',
             'sort_order' => 'nullable|integer|min:0|max:999',
         ]],
-        'headlines' => [Headline::class, 'id', ['text' => 'required|string|max:200']],
+        'headlines' => [Headline::class, 'sort_order', ['text' => 'required|string|max:200']],
         'announcements' => [Announcement::class, 'id', [
             'title' => 'required|string|max:150',
             'body' => 'required|string|max:500',
@@ -78,6 +78,9 @@ class ContentController extends Controller
             if (isset($rules[$number])) {
                 $data[$number] = (int) ($data[$number] ?? 0);
             }
+        }
+        if (! $id && in_array($type, ['hospitals', 'headlines'])) {
+            $data['sort_order'] = $model::max('sort_order') + 1; // new ones go to the end
         }
         $row = $id ? $model::findOrFail($id) : new $model;
         $row->fill($data)->save();
