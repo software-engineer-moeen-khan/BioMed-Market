@@ -31,6 +31,8 @@ class ContentController extends Controller
             'features' => 'nullable|string|max:2000',
             'is_featured' => 'nullable|boolean',
             'is_subscribable' => 'nullable|boolean',
+            'needs_details' => 'nullable|boolean',
+            'details_prompt' => 'nullable|string|max:255',
             'sort_order' => 'nullable|integer|min:0|max:999',
         ]],
         'faqs' => [Faq::class, 'sort_order', [
@@ -79,7 +81,7 @@ class ContentController extends Controller
         } else {
             unset($data['logo']);
         }
-        foreach (['is_featured', 'is_subscribable', 'sort_order'] as $number) {
+        foreach (['is_featured', 'is_subscribable', 'needs_details', 'sort_order'] as $number) {
             if (isset($rules[$number])) {
                 $data[$number] = (int) ($data[$number] ?? 0);
             }

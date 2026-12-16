@@ -232,14 +232,15 @@ function loadAds(page = 1) {
 async function adDetail(id) {
   bar('Ad details', true);
   view(LOADING);
-  const a = await api('/ads/' + id), s = a.store || {}, mine = S.user && S.user.id === a.user_id;
+  const a = await api('/ads/' + id), s = a.store || {}, mine = S.user && S.user.id === a.user_id, canShare = isOn((await settings().catch(() => ({}))).share_ads);
+  shareAd.a = a;
   const rows = [['Condition', COND[a.condition]], ['Department', a.department && a.department.name], ['Make', a.make], ['Model', a.model], ['Manufactured', a.manufactured_on], ['Quantity', a.quantity], ...a.properties.map(p => [p.label, p.value])].filter(r => r[1]);
   const n = a.images.length, arrow = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   view(`<div class="gal"><div class="gallery" id="gal" onscroll="galSync()">${n ? a.images.map(i => `<img src="${esc(i.url)}" onclick="zoom(this.src)">`).join('') : `<div class="noimg">${ic('camera')}</div>`}</div>${n > 1 ? `<button class="gnav prev" aria-label="Previous photo" onclick="galGo(-1)">${arrow('m15 6-6 6 6 6')}</button><button class="gnav next" aria-label="Next photo" onclick="galGo(1)">${arrow('m9 6 6 6-6 6')}</button><span class="gcount" id="gcount">1 / ${n}</span>` : ''}</div>${n > 1 ? `<div class="thumbs">${a.images.map((i, k) => `<img src="${esc(i.url)}" class="${k ? '' : 'on'}" onclick="galTo(${k})">`).join('')}</div>` : ''}
     <section class="pad">
       ${a.status !== 'published' ? `<div class="note ${a.status}"><b>${STATUS[a.status]}</b>${a.rejection_reason ? '<br>' + esc(a.rejection_reason) : ''}</div>` : ''}
       ${a.is_offer ? '<div class="note approved"><b>Special offer</b></div>' : ''}
-      <div class="row"><h2 class="price">${priceOf(a)}</h2><button class="ib fav ${a.is_favorite ? 'on' : ''}" onclick="fav(${a.id},this)">${ic('heart')}</button></div>
+      <div class="row"><h2 class="price">${priceOf(a)}</h2><span style="display:flex">${canShare ? `<button class="ib" aria-label="Share" onclick="shareAd()">${ic('share')}</button>` : ''}<button class="ib fav ${a.is_favorite ? 'on' : ''}" onclick="fav(${a.id},this)">${ic('heart')}</button></span></div>
       <h3>${esc(a.title)}</h3>
       <table class="info">${rows.map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table>
       <div id="promo-ad"></div>${a.description ? `<h4>Description</h4><p class="txt">${esc(a.description)}</p>` : ''}
@@ -281,8 +282,9 @@ function drawStores() {
 async function storeDetail(id) {
   bar('Store', true);
   view(LOADING);
-  const [s, ads] = await Promise.all([api('/stores/' + id), api('/ads?store_id=' + id)]);
-  view(`<section class="pad shead">${avatar(s)}<h2>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</h2><small>${ic('pin')}${esc(s.address)}, ${esc(s.city)}</small>${s.description ? `<p class="txt">${esc(s.description)}</p>` : ''}${contact(s)}</section><h4 class="pad" style="padding-bottom:0">Ads (${ads.total})</h4>${grid(ads.data, 'No published ads for this store.')}`);
+  const [s, ads] = await Promise.all([api('/stores/' + id), api('/ads?store_id=' + id)]), canShare = isOn((await settings().catch(() => ({}))).share_stores);
+  shareStore.s = s; shareStore.ads = ads.data || ads;
+  view(`<section class="pad shead">${avatar(s)}<h2>${esc(s.name)} ${s.is_verified ? VERIFIED : ''}</h2><small>${ic('pin')}${esc(s.address)}, ${esc(s.city)}</small>${canShare ? `<button class="btn ghost" style="width:auto;margin:8px auto 0;padding:8px 18px" onclick="shareStore()">${ic('share')}Share store</button>` : ''}${s.description ? `<p class="txt">${esc(s.description)}</p>` : ''}${contact(s)}</section><h4 class="pad" style="padding-bottom:0">Ads (${ads.total})</h4>${grid(ads.data, 'No published ads for this store.')}`);
 }
 
 const reqCard = (r, mine) => `<div class="item col"><div class="item in"><span class="av">${ic('list')}</span><div><b>${esc(r.title)}</b><small>${esc(r.buyer_type)} · ${ic('pin')}${esc(r.city)} · ${ago(r.created_at)}</small><small>${[r.condition && COND[r.condition], r.quantity && 'Qty ' + r.quantity, 'Budget: ' + (r.budget || 'ask buyer')].filter(Boolean).map(esc).join(' · ')}</small>${r.details ? `<small>${esc(r.details)}</small>` : ''}${mine ? `<small class="st ${r.status === 'open' ? 'approved' : 'archived'}">${r.status === 'open' ? 'Open' : 'Closed'}</small>` : ''}</div></div><div class="acts">${mine ? `<button class="mini" onclick="act('/buyer-requests/${r.id}/close')">${r.status === 'open' ? 'Close' : 'Reopen'}</button>` : `<a class="mini ok" href="https://wa.me/${waNum(r.whatsapp)}?text=${encodeURIComponent('Hi, I saw your request on BioMed Market: ' + r.title)}">WhatsApp buyer</a>`}${mine || (S.user && S.user.is_admin) ? `<button class="mini bad" onclick="act('/buyer-requests/${r.id}',null,'Request deleted','DELETE')">Delete</button>` : ''}</div></div>`;
@@ -462,7 +464,7 @@ function pkgOpen(id) {
 async function pkgPay(id) {
   if (!need()) return;
   const p = packages.l.find(x => x.id === id), s = await settings();
-  $('#pay .pin').innerHTML = `<h2>${esc(p.name)}</h2><b class="price">${esc(p.price)}</b>${s.payment_qr ? `<img class="qr" src="${esc(s.payment_qr)}">` : '<div class="note">Payment QR code is not added yet. Please contact support.</div>'}<small style="justify-content:center">Scan the QR code and pay, then enter your Transaction ID.</small><form onsubmit="return send(event,'/packages/${id}/pay','Payment sent. Admin will activate your package soon.',()=>$('#pay').remove())"><label>Transaction ID <i class="req">*</i><input name="transaction_id" maxlength="100" required></label><button class="btn">Paid</button></form>${pkgOpen.close}`;
+  $('#pay .pin').innerHTML = `<h2>${esc(p.name)}</h2><b class="price">${esc(p.price)}</b>${s.payment_qr ? `<img class="qr" src="${esc(s.payment_qr)}">` : '<div class="note">Payment QR code is not added yet. Please contact support.</div>'}<small style="justify-content:center">Scan the QR code and pay, then enter your Transaction ID.</small><form onsubmit="return send(event,'/packages/${id}/pay','Payment sent. Admin will activate your package soon.',()=>$('#pay').remove())"><label>Transaction ID <i class="req">*</i><input name="transaction_id" maxlength="100" required></label>${p.needs_details ? `<label>Description <i class="req">*</i><small>${esc(p.details_prompt || 'Add the details admin needs')}</small><textarea name="details" rows="6" maxlength="8000" placeholder="Up to 1000 words" required></textarea></label>` : ''}<button class="btn">Paid</button></form>${pkgOpen.close}`;
 }
 
 async function help() {
@@ -542,9 +544,25 @@ async function account() {
 async function shareCode(code) {
   const link = (await settings().catch(() => ({}))).app_download_link;
   const text = `Join BioMed Market, Pakistan's medical equipment marketplace. Use my referral code ${code} when you sign up.` + (link ? `\nUse web app: ${link}` : '');
+  shareOut(text);
+}
+
+const WEB = 'https://biomedmarket.alwaysdata.net/app/', isOn = v => ['1', 'true'].includes(String(v));
+function shareOut(text) {
   if (window.Android && Android.share) return Android.share(text);
   if (navigator.share) return navigator.share({ text }).catch(() => {});
   location.href = 'https://wa.me/?text=' + encodeURIComponent(text);
+}
+
+// Photo link first so WhatsApp shows it as a preview; the ad link last.
+function shareAd() {
+  const a = shareAd.a, line = (k, v) => v ? `*${k}:* ${v}\n` : '';
+  shareOut((a.images[0] ? a.images[0].url + '\n\n' : '') + `*${a.title}*\n${priceOf(a)}\n\n` + line('Condition', COND[a.condition]) + line('Department', a.department && a.department.name) + line('Make', a.make) + line('Model', a.model) + a.properties.map(x => line(x.label, x.value)).join('') + (a.description ? `\n*Description*\n${a.description}\n` : '') + a.sections.map(x => `\n*${x.title}*\n${x.body}\n`).join('') + `\nView on BioMed Market:\n${WEB}#/ad/${a.id}`);
+}
+
+function shareStore() {
+  const s = shareStore.s, l = shareStore.ads;
+  shareOut(`*${s.name}*${s.is_verified ? ' ✓ Verified store' : ''}\n${s.city}\n\n` + (l.length ? '*Products*\n' + l.map((a, i) => `${i + 1}. ${a.title}`).join('\n') + '\n\n' : '') + `Visit the store on BioMed Market:\n${WEB}#/store/${s.id}`);
 }
 
 function copyText(t) {
@@ -702,7 +720,7 @@ function saveAd(btn, id, submit) {
 
 const CRUD = {
   hospitals: ['Hospital', h => [h.name, [h.speciality, h.city].filter(Boolean).join(' · ')], [['name', 'Name', 1], ['speciality', 'Speciality (e.g. Cardiology, Orthopedics)'], ['city', 'City', 1, 'city'], ['phone', 'Phone'], ['address', 'Address', 1], ['email', 'Email', 0, 'email'], ['website', 'Website (optional, https://…)', 0, 'url'], ['logo', 'Logo (optional)', 0, 'file']]],
-  packages: ['Package', p => [p.name, p.price + (p.is_featured ? ' · Best value' : '')], [['name', 'Name', 1], ['tagline', 'Tagline'], ['price', 'Price (e.g. PKR 30,000 / year)', 1], ['features', 'Features (one per line)', 0, 'area'], ['is_featured', 'Highlight as best value', 0, 'bool'], ['is_subscribable', 'Users can subscribe (shows Subscribe button)', 0, 'bool'], ['sort_order', 'Sort order', 0, 'number']]],
+  packages: ['Package', p => [p.name, p.price + (p.is_featured ? ' · Best value' : '')], [['name', 'Name', 1], ['tagline', 'Tagline'], ['price', 'Price (e.g. PKR 30,000 / year)', 1], ['features', 'Features (one per line)', 0, 'area'], ['is_featured', 'Highlight as best value', 0, 'bool'], ['is_subscribable', 'Users can subscribe (shows Subscribe button)', 0, 'bool'], ['needs_details', 'Ask for a description after Transaction ID', 0, 'bool'], ['details_prompt', 'What should the user write in the description?', 0, 'area'], ['sort_order', 'Sort order', 0, 'number']]],
   faqs: ['FAQ', f => [f.question, f.answer], [['question', 'Question', 1], ['answer', 'Answer', 1, 'area'], ['sort_order', 'Sort order', 0, 'number']]],
   promos: ['Advertisement', p => [p.placement === 'home' ? 'Home page, after filters' : 'Every ad, before description', p.link || 'No link'], [['logo', 'Banner image (1000 × 400 px)', 0, 'file'], ['link', 'Link (optional, https://…)', 0, 'url'], ['placement', 'Where to show', 1, 'place']]],
   headlines: ['Headline', h => [h.text, ''], [['text', 'Headline (e.g. Free delivery on orders above Rs 10,000)', 1]]],
@@ -747,7 +765,7 @@ async function adminList(kind) {
     const SEGS = seg('subs', { payments: 'Payments', active: 'Active', expiring: 'Expiring in 7 days', expired: 'Expired', '': 'All' });
     if (AF.subs === 'payments') {
       const pl = await api('/admin/package-payments');
-      view(SEGS + (pl.map(p => `<div class="item col"><div class="item in"><span class="av">${ic('tag')}</span><div><b>${esc(p.user ? p.user.name : 'Deleted user')}</b><small>${esc(p.user ? p.user.email + (p.user.phone ? ' · ' + p.user.phone : '') : '')}</small><small>${esc(p.package_name)}${p.package_price ? ' · ' + esc(p.package_price) : ''}</small><small>Transaction ID: <b>${esc(p.transaction_id)}</b></small><small class="st ${p.status === 'pending' ? 'pending' : p.status}">${p.status === 'pending' ? 'Waiting for check' : p.status} · ${ago(p.created_at)}</small></div></div>${p.status === 'pending' && p.user ? `<div class="acts">${btn('Activate package', `pkgForm(${p.user_id},'${js(p.user.name)}',${p.package_id},${p.id})`, 'ok')}${btn('Reject', why('Reason (sent to the user)', `/admin/package-payments/${p.id}/reject`), 'bad')}</div>` : ''}</div>`).join('') || EMPTY('No payments yet.')));
+      view(SEGS + (pl.map(p => `<div class="item col"><div class="item in"><span class="av">${ic('tag')}</span><div><b>${esc(p.user ? p.user.name : 'Deleted user')}</b><small>${esc(p.user ? p.user.email + (p.user.phone ? ' · ' + p.user.phone : '') : '')}</small><small>${esc(p.package_name)}${p.package_price ? ' · ' + esc(p.package_price) : ''}</small><small>Transaction ID: <b>${esc(p.transaction_id)}</b></small>${p.details ? `<p class="txt">${esc(p.details)}</p>` : ''}<small class="st ${p.status === 'pending' ? 'pending' : p.status}">${p.status === 'pending' ? 'Waiting for check' : p.status} · ${ago(p.created_at)}</small></div></div>${p.status === 'pending' && p.user ? `<div class="acts">${btn('Activate package', `pkgForm(${p.user_id},'${js(p.user.name)}',${p.package_id},${p.id})`, 'ok')}${btn('Reject', why('Reason (sent to the user)', `/admin/package-payments/${p.id}/reject`), 'bad')}</div>` : ''}</div>`).join('') || EMPTY('No payments yet.')));
       return;
     }
     const l = await api('/admin/user-packages?status=' + AF.subs);
@@ -759,7 +777,7 @@ async function adminList(kind) {
     html = `<section class="pad"><small>Downloads a CSV file that opens in Excel or Google Sheets.</small><button class="btn" style="margin-top:10px" onclick="exportCsv('all',this)">${ic('list')}Export all (ZIP of every CSV)</button>${[['users', 'Users'], ['stores', 'Stores'], ['ads', 'Ads'], ['engineers', 'Engineers'], ['requests', 'Buyer requests'], ['referrals', 'Referrals'], ['packages', 'Package subscriptions'], ['complaints', 'Complaints & appeals'], ['payments', 'Package payments']].map(([k, l]) => `<button class="btn ghost" style="margin-top:10px" onclick="exportCsv('${k}',this)">${ic('list')}Export ${l}</button>`).join('')}</section>`;
   } else if (kind === 'users') {
     const l = (await api('/admin/users?q=' + encodeURIComponent(AF.q))).data;
-    html = `<div class="search" style="margin-bottom:12px">${ic('search')}<input placeholder="Search by name, email or phone" value="${esc(AF.q)}" oninput="if(!this.value.trim()&&AF.q){AF.q='';route()}" onkeydown="if(event.key==='Enter'){AF.q=this.value.trim();route()}"></div>` + (l.map(u => `<div class="item col"><div class="item in"><span class="av">${esc(u.name[0].toUpperCase())}</span><div><b>${esc(u.name)}${u.is_admin ? ' · Admin' : ''}</b><small>${esc(u.email)}</small><small class="st ${u.banned_at ? 'banned' : 'approved'}">${u.banned_at ? 'Banned' : 'Active'} · ${u.ads_count} ads${u.referral_code ? ` · code ${esc(u.referral_code)} (${u.referrals_count} referred)` : ''}</small>${u.current_package ? `<small class="st approved">${esc(u.current_package.package_name)} until ${u.current_package.ends_on}</small>` : ''}</div></div><div class="acts">${u.banned_at ? btn('Unban', `act('/admin/users/${u.id}/unban')`) : u.is_admin ? '' : btn('Ban', why('Ban user', `/admin/users/${u.id}/ban`), 'bad')}${btn(u.is_admin ? 'Remove admin' : 'Make admin', `act('/admin/users/${u.id}/admin')`)}${btn('Referral code', set('Referral code', `/admin/users/${u.id}/referral`, 'code', u.referral_code))}${btn('Package', `pkgForm(${u.id},'${js(u.name)}')`)}</div></div>`).join('') || EMPTY('No users found.'));
+    html = `<div class="search" style="margin-bottom:12px">${ic('search')}<input placeholder="Search by name, email or phone" value="${esc(AF.q)}" oninput="if(!this.value.trim()&&AF.q){AF.q='';route()}" onkeydown="if(event.key==='Enter'){AF.q=this.value.trim();route()}"></div>` + (l.map(u => `<div class="item col"><div class="item in"><span class="av">${esc(u.name[0].toUpperCase())}</span><div><b>${esc(u.name)}${u.is_admin ? ' · Admin' : ''}</b><small>${esc(u.email)}</small><small class="st ${u.banned_at ? 'banned' : 'approved'}">${u.banned_at ? 'Banned' : 'Active'} · ${u.ads_count} ads${u.referral_code ? ` · code ${esc(u.referral_code)} (${u.referrals_count} referred)` : ''}</small>${u.current_package ? `<small class="st approved">${esc(u.current_package.package_name)} until ${u.current_package.ends_on}</small>` : ''}</div></div><div class="acts">${u.banned_at ? btn('Unban', `act('/admin/users/${u.id}/unban')`) : u.is_admin ? '' : btn('Ban', why('Ban user', `/admin/users/${u.id}/ban`), 'bad')}${btn(u.is_admin ? 'Remove admin' : 'Make admin', `act('/admin/users/${u.id}/admin')`)}${btn('Referral code', set('Referral code', `/admin/users/${u.id}/referral`, 'code', u.referral_code))}${btn('Package', `pkgForm(${u.id},'${js(u.name)}')`)}${btn('Message', `msgUser(${u.id},'${js(u.name)}')`)}</div></div>`).join('') || EMPTY('No users found.'));
   } else if (kind === 'reports') {
     const l = await api('/admin/reports');
     html = l.map(r => `<div class="item col"><a class="item in" href="#/ad/${r.ad_id}"><span class="av">${ic('flag')}</span><div><b>${REASONS[r.reason]}</b><small>${esc(r.description || '')}</small><small>Ad: ${esc(r.ad ? r.ad.title : '')} · by ${esc(r.user ? r.user.name : '')}</small><small class="st ${r.status === 'open' ? 'review' : 'approved'}">${r.status}</small></div>${ic('chev')}</a>${r.status === 'open' ? `<div class="acts">${btn('Mark resolved', `act('/admin/reports/${r.id}/resolve')`, 'ok')}${btn('Ban ad', why('Ban ad', `/admin/ads/${r.ad_id}/ban`), 'bad')}</div>` : ''}</div>`).join('') || EMPTY('No complaints.');
@@ -776,6 +794,7 @@ async function adminList(kind) {
       <label>WhatsApp number<input name="support_whatsapp" value="${v('support_whatsapp')}" inputmode="tel"></label>
       <label>Max photos per ad (1-5)<input name="max_ad_images" type="number" min="1" max="5" value="${v('max_ad_images') || 5}"></label>
       <label>Web app link<small>Added to the message when users share their referral code</small><input name="app_download_link" type="url" value="${v('app_download_link')}" placeholder="https://…"></label>
+      <div class="two"><label>Share button on ads<select name="share_ads">${opts([[0, 'Off'], [1, 'On']], isOn(s.share_ads) ? 1 : 0)}</select></label><label>Share button on stores<select name="share_stores">${opts([[0, 'Off'], [1, 'On']], isOn(s.share_stores) ? 1 : 0)}</select></label></div>
       <label>Advertisement change time (seconds)<input name="promo_seconds" type="number" min="1" max="120" value="${v('promo_seconds') || 5}"></label>
       <label>Home headline change time (seconds)<small>Type how many seconds each headline stays before the next one</small><input name="headline_seconds" type="number" min="1" max="120" value="${v('headline_seconds') || 4}"></label>
       <label>Home banner slide time (seconds)<input name="banner_seconds" type="number" min="2" max="60" value="${v('banner_seconds') || 4}"></label>
@@ -853,6 +872,10 @@ function slideBanner(step) {
 function swipeBanner(e) {
   const d = e.changedTouches[0].clientX - BN.x;
   if (Math.abs(d) > 40) slideBanner(d < 0 ? 1 : -1);
+}
+
+function msgUser(id, name) {
+  sheet(`<h3>Message to ${esc(name)}</h3><small>Goes to this user's notifications only.</small><form onsubmit="return send(event,'/admin/users/${id}/notify','Message sent')"><label>Title<input name="title" maxlength="150" required></label><label>Message<textarea name="body" rows="5" maxlength="2000" required></textarea></label><button class="btn">Send</button></form>`);
 }
 
 function exportCsv(type, b) {

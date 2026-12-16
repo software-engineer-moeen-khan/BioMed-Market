@@ -8,5 +8,5 @@ class Package extends Model
 {
     protected $guarded = [];
 
-    protected $casts = ['is_featured' => 'boolean', 'is_subscribable' => 'boolean'];
+    protected $casts = ['is_featured' => 'boolean', 'is_subscribable' => 'boolean', 'needs_details' => 'boolean'];
 }

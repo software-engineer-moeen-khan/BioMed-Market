@@ -50,11 +50,16 @@ class InsightsController extends Controller
     public function pay(Request $request, Package $package)
     {
         abort_unless($package->is_subscribable, 422, 'This package cannot be subscribed.');
+        $data = $request->validate([
+            'transaction_id' => 'required|string|max:100',
+            'details' => [$package->needs_details ? 'required' : 'nullable', 'string', 'max:8000', fn ($a, $v, $fail) => str_word_count($v) > 1000 && $fail('Description can be up to 1000 words.')],
+        ]);
         $payment = $request->user()->hasMany(\App\Models\PackagePayment::class)->create([
             'package_id' => $package->id,
             'package_name' => $package->name,
             'package_price' => $package->price,
-            'transaction_id' => $request->validate(['transaction_id' => 'required|string|max:100'])['transaction_id'],
+            'transaction_id' => $data['transaction_id'],
+            'details' => $package->needs_details ? $data['details'] : null,
         ]);
         foreach (User::where('is_admin', true)->pluck('id') as $admin) {
             \App\Models\Notification::create(['user_id' => $admin, 'title' => 'New package payment', 'body' => $request->user()->name.': '.$package->name.' · Transaction ID '.$payment->transaction_id]);
@@ -185,8 +190,8 @@ class InsightsController extends Controller
                 User::whereNotNull('referred_by_id')->with(['referrer:id,name,email,referral_code', 'store:id,user_id,status'])->orderBy('id')->get()->map(fn ($u) => [$u->referrer?->name, $u->referrer?->email, $u->referrer?->referral_code, $u->name, $u->email, $u->created_at, $u->store?->status === 'approved' ? 'yes' : 'no'])],
             'packages' => [['User', 'Email', 'Package', 'Starts', 'Ends', 'Active', 'Amount', 'Note'],
                 UserPackage::with('user:id,name,email')->orderBy('id')->get()->map(fn ($p) => [$p->user?->name, $p->user?->email, $p->package_name, $p->starts_on->toDateString(), $p->ends_on->toDateString(), $p->is_active ? 'yes' : 'no', $p->amount, $p->note])],
-            'payments' => [['User', 'Email', 'Phone', 'Package', 'Price', 'Transaction ID', 'Status', 'Sent'],
-                \App\Models\PackagePayment::with('user:id,name,email,phone')->orderBy('id')->get()->map(fn ($p) => [$p->user?->name, $p->user?->email, $p->user?->phone, $p->package_name, $p->package_price, $p->transaction_id, $p->status, $p->created_at])],
+            'payments' => [['User', 'Email', 'Phone', 'Package', 'Price', 'Transaction ID', 'Description', 'Status', 'Sent'],
+                \App\Models\PackagePayment::with('user:id,name,email,phone')->orderBy('id')->get()->map(fn ($p) => [$p->user?->name, $p->user?->email, $p->user?->phone, $p->package_name, $p->package_price, $p->transaction_id, $p->details, $p->status, $p->created_at])],
             'complaints' => [['Type', 'User', 'Email', 'Subject', 'Message', 'Status', 'Admin reply', 'Sent'],
                 \App\Models\Complaint::with('user:id,name,email')->orderBy('id')->get()->map(fn ($c) => [$c->type, $c->user?->name, $c->user?->email, $c->subject, $c->message, $c->status, $c->admin_reply, $c->created_at])],
         };

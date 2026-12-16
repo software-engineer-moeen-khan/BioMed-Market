@@ -88,6 +88,7 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
         Route::post('settings', [AdminController::class, 'saveSettings']);
         Route::get('package-payments', [InsightsController::class, 'payments']);
         Route::post('package-payments/{payment}/reject', [InsightsController::class, 'rejectPayment']);
+        Route::post('users/{user}/notify', [AdminController::class, 'notifyUser']);
         Route::get('complaints', [\App\Http\Controllers\ComplaintController::class, 'index']);
         Route::post('complaints/{complaint}/reply', [\App\Http\Controllers\ComplaintController::class, 'reply']);
         Route::post('reorder/{type}', [ContentController::class, 'reorder'])->whereIn('type', ['departments', 'hospitals', 'packages', 'faqs', 'headlines', 'promos']);

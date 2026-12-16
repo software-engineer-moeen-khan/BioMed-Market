@@ -204,6 +204,14 @@ class AdminController extends Controller
         return $department;
     }
 
+    /** Send one user a message in their notifications. */
+    public function notifyUser(Request $request, User $user)
+    {
+        $data = $request->validate(['title' => 'required|string|max:150', 'body' => 'required|string|max:2000']);
+
+        return Notification::create($data + ['user_id' => $user->id]);
+    }
+
     public function saveSettings(Request $request)
     {
         $data = $request->validate([
@@ -213,6 +221,8 @@ class AdminController extends Controller
             'max_ad_images' => 'nullable|integer|min:1|max:5',
             'app_download_link' => 'nullable|url|max:255',
             'banner_seconds' => 'nullable|integer|min:2|max:60',
+            'share_ads' => 'nullable|boolean',
+            'share_stores' => 'nullable|boolean',
             'promo_seconds' => 'nullable|integer|min:1|max:120',
             'headline_seconds' => 'nullable|integer|min:1|max:120',
             'request_days' => 'nullable|integer|min:1|max:90',

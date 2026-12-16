@@ -66,6 +66,11 @@ class InsightsTest extends TestCase
         $this->actingAs($admin)->getJson('/api/admin/package-payments?status=pending')->assertJsonPath('0.transaction_id', 'TX123')->assertJsonPath('0.user.name', 'Ali');
         $this->actingAs($admin)->postJson("/api/admin/users/$user->id/package", ['package_id' => $package->id, 'months' => 1, 'payment_id' => $pay])->assertCreated();
         $this->assertDatabaseHas('package_payments', ['id' => $pay, 'status' => 'approved']);
+        $package->update(['needs_details' => true]);
+        $this->actingAs($user)->postJson("/api/packages/$package->id/pay", ['transaction_id' => 'TX5'])->assertJsonValidationErrors('details');
+        $this->actingAs($user)->postJson("/api/packages/$package->id/pay", ['transaction_id' => 'TX5', 'details' => 'My clinic'])->assertJsonPath('details', 'My clinic');
+        $this->actingAs($admin)->postJson("/api/admin/users/$user->id/notify", ['title' => 'Hi', 'body' => 'Hello'])->assertCreated();
+        $this->assertDatabaseHas('notifications', ['user_id' => $user->id, 'title' => 'Hi']);
         $package->update(['is_subscribable' => false]);
         $this->actingAs($user)->postJson("/api/packages/$package->id/pay", ['transaction_id' => 'TX9'])->assertStatus(422);
 
