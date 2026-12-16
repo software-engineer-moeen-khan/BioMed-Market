@@ -45,6 +45,11 @@ class AdminController extends Controller
 
     public function adAction(Request $request, Ad $ad, string $action)
     {
+        if ($action === 'share') {
+            $ad->update(['can_share' => ! $ad->can_share]);
+
+            return $ad;
+        }
         if ($action === 'offer') {
             $ad->update(['is_offer' => ! $ad->is_offer]);
 
@@ -94,6 +99,11 @@ class AdminController extends Controller
         }
         if ($action === 'slots') {
             $store->update(['ad_slots' => $request->validate(['slots' => 'required|integer|min:0|max:10000'])['slots']]);
+
+            return $store;
+        }
+        if ($action === 'share') {
+            $store->update(['can_share' => ! $store->can_share]);
 
             return $store;
         }

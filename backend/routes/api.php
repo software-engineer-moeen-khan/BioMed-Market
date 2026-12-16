@@ -66,9 +66,9 @@ Route::middleware(['auth:sanctum', NotBanned::class])->group(function () {
     Route::prefix('admin')->middleware(AdminOnly::class)->group(function () {
         Route::get('stats', [AdminController::class, 'stats']);
         Route::get('ads', [AdminController::class, 'ads']);
-        Route::post('ads/{ad}/{action}', [AdminController::class, 'adAction'])->whereIn('action', ['approve', 'reject', 'ban', 'unban', 'offer', 'priority']);
+        Route::post('ads/{ad}/{action}', [AdminController::class, 'adAction'])->whereIn('action', ['approve', 'reject', 'ban', 'unban', 'offer', 'priority', 'share']);
         Route::get('stores', [AdminController::class, 'stores']);
-        Route::post('stores/{store}/{action}', [AdminController::class, 'storeAction'])->whereIn('action', ['approve', 'reject', 'verify', 'ban', 'contact', 'slots', 'banner']);
+        Route::post('stores/{store}/{action}', [AdminController::class, 'storeAction'])->whereIn('action', ['approve', 'reject', 'verify', 'ban', 'contact', 'slots', 'banner', 'share']);
         Route::get('stores/{store}/id-card/{side}', [AdminController::class, 'idCard'])->whereIn('side', ['front', 'back', 'business']);
         Route::get('engineers', [EngineerController::class, 'adminIndex']);
         Route::get('engineers/{engineer}/id-card/{side}', [EngineerController::class, 'idCard'])->whereIn('side', ['front', 'back', 'qualification']);
