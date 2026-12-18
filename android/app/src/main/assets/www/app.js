@@ -186,8 +186,10 @@ const thumb = a => pic(a) ? `<img class="av sq" src="${esc(pic(a))}">` : `<span 
 const avatar = s => s.logo_url ? `<img class="av" src="${esc(s.logo_url)}">` : `<span class="av">${esc((s.name || '?')[0].toUpperCase())}</span>`;
 const menu = (href, icon, label, extra = '') => `<a class="item" href="${href}"><span class="av">${ic(icon)}</span><div><b>${label}</b>${extra}</div>${ic('chev')}</a>`;
 const reach = (phone, wa, email, text) => phone || wa || email ? `<div class="cta">${phone ? `<a class="btn ghost" href="tel:${esc(phone)}">${ic('phone')}Call</a>` : ''}${wa ? `<a class="btn wa" href="https://wa.me/${waNum(wa)}${text ? '?text=' + encodeURIComponent(text) : ''}">${ic('chat')}WhatsApp</a>` : ''}${email ? `<a class="btn ghost" href="mailto:${esc(email)}">${ic('mail')}Email</a>` : ''}</div>` : '<small>Contact details are not available.</small>';
-const contact = (s, text) => s.status && s.status !== 'approved' ? '<div class="note pending"><b>Store is under review</b><br>You can contact this store once admin approves it.</div>'
-  : s.is_verified ? reach(s.phone || s.whatsapp, s.whatsapp, s.email, text) : reach(null, null, s.email, text) + '<small>Call and WhatsApp are available for verified stores only.</small>';
+// Contacting a store, an ad's seller or an engineer needs a login.
+const gate = h => h.replace(/<a class="(btn|mini)/g, '<a onclick="return need()" class="$1');
+const contact = (s, text) => gate(s.status && s.status !== 'approved' ? '<div class="note pending"><b>Store is under review</b><br>You can contact this store once admin approves it.</div>'
+  : s.is_verified ? reach(s.phone || s.whatsapp, s.whatsapp, s.email, text) : reach(null, null, s.email, text) + '<small>Call and WhatsApp are available for verified stores only.</small>');
 
 async function home() {
   bar();
@@ -341,7 +343,7 @@ async function engineers() {
 async function drawEngineers() {
   const l = await api('/engineers?' + new URLSearchParams(EF)), box = $('#list');
   if (!box) return;
-  box.innerHTML = l.map(e => `<div class="item col"><div class="item in">${avatar(e)}<div><b>${esc(e.name)} ${e.is_verified ? VERIFIED : ''}</b><small>${esc(e.speciality)}</small><small>${ic('pin')}${esc(e.city)} · ${e.experience_years} yr experience</small>${e.services ? `<small>${esc(e.services)}</small>` : ''}${e.emergency ? '<small class="st rejected">⚡ Emergency service</small>' : ''}${e.about ? `<small>${esc(e.about)}</small>` : ''}</div></div><div class="acts">${e.is_verified ? `<a class="mini" href="tel:${esc(e.phone || e.whatsapp)}">Call</a><a class="mini ok" href="https://wa.me/${waNum(e.whatsapp)}?text=${encodeURIComponent('Hi, I found you on BioMed Market. I need help with ' + e.speciality)}">WhatsApp</a>` : ''}${e.email ? `<a class="mini" href="mailto:${esc(e.email)}?subject=${encodeURIComponent('BioMed Market: ' + e.speciality)}">Email</a>` : ''}</div></div>`).join('') || EMPTY('No engineers found.');
+  box.innerHTML = l.map(e => `<div class="item col"><div class="item in">${avatar(e)}<div><b>${esc(e.name)} ${e.is_verified ? VERIFIED : ''}</b><small>${esc(e.speciality)}</small><small>${ic('pin')}${esc(e.city)} · ${e.experience_years} yr experience</small>${e.services ? `<small>${esc(e.services)}</small>` : ''}${e.emergency ? '<small class="st rejected">⚡ Emergency service</small>' : ''}${e.about ? `<small>${esc(e.about)}</small>` : ''}</div></div>${gate(`<div class="acts">${e.is_verified ? `<a class="mini" href="tel:${esc(e.phone || e.whatsapp)}">Call</a><a class="mini ok" href="https://wa.me/${waNum(e.whatsapp)}?text=${encodeURIComponent('Hi, I found you on BioMed Market. I need help with ' + e.speciality)}">WhatsApp</a>` : ''}${e.email ? `<a class="mini" href="mailto:${esc(e.email)}?subject=${encodeURIComponent('BioMed Market: ' + e.speciality)}">Email</a>` : ''}</div>`)}</div>`).join('') || EMPTY('No engineers found.');
 }
 
 async function myEngineer() {
@@ -464,7 +466,7 @@ function pkgOpen(id) {
 async function pkgPay(id) {
   if (!need()) return;
   const p = packages.l.find(x => x.id === id), s = await settings();
-  $('#pay .pin').innerHTML = `<h2>${esc(p.name)}</h2><b class="price">${esc(p.price)}</b>${s.payment_qr ? `<img class="qr" src="${esc(s.payment_qr)}">` : '<div class="note">Payment QR code is not added yet. Please contact support.</div>'}<small style="justify-content:center">Scan the QR code and pay, then enter your Transaction ID.</small><form onsubmit="return send(event,'/packages/${id}/pay','Payment sent. Admin will activate your package soon.',()=>$('#pay').remove())"><label>Transaction ID <i class="req">*</i><input name="transaction_id" maxlength="100" required></label>${p.needs_details ? `<label>Description <i class="req">*</i><small>${esc(p.details_prompt || 'Add the details admin needs')}</small><textarea name="details" rows="6" maxlength="8000" placeholder="Up to 1000 words" required></textarea></label>` : ''}<button class="btn">Paid</button></form>${pkgOpen.close}`;
+  $('#pay .pin').innerHTML = `<h2>${esc(p.name)}</h2><b class="price">${esc(p.price)}</b>${s.payment_qr ? `<img class="qr" src="${esc(s.payment_qr)}">` : '<div class="note">Payment QR code is not added yet. Please contact support.</div>'}<small style="justify-content:center">Pay Amount, then Enter the Transaction ID</small><form onsubmit="return send(event,'/packages/${id}/pay','Payment sent. Admin will activate your package soon.',()=>$('#pay').remove())"><label>Transaction ID <i class="req">*</i><input name="transaction_id" maxlength="100" required></label>${p.needs_details ? `<label>Description <i class="req">*</i><small>${esc(p.details_prompt || 'Add the details admin needs')}</small><textarea name="details" rows="6" maxlength="8000" placeholder="Up to 1000 words" required></textarea></label>` : ''}<button class="btn">Paid</button></form>${pkgOpen.close}`;
 }
 
 async function help() {
